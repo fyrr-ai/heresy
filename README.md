@@ -12,18 +12,14 @@
   <a href="#questions">Questions</a>
 </p>
 
-**Heresy is an experimental language for data transformations that compiles to SQL.** It is to SQL what
-TypeScript is to JavaScript: the compiler finds mistakes before anything runs.
+**Heresy is an experimental language that compiles to SQL and says NOPE to wrong numbers.** It is to
+SQL what TypeScript is to JavaScript, with more slime.
 
-**Why?** Nobody reads SQL any more. Agents write it, and wrong SQL looks exactly like right SQL: it
-runs, and it returns a number. You find out weeks later, or never.
+Nobody reads SQL any more. Agents write it, it always runs, and it always returns a number. Orders
+counted twice? Euros added to dollars? SQL does not mind. You find out in the board meeting.
 
-**What does it find?** Orders counted twice, euros added to dollars, customers lost in a join. SQL
-answers with a number. Heresy answers with a compile error that tells your agent what is wrong and how
-to fix it.
-
-**Why at compile time?** Because it is many times cheaper than later. There a mistake costs your agent
-a few seconds. On a dashboard it costs you a week, and on an invoice it costs you a customer.
+Heresy finds out when it compiles. There the mistake costs your agent three seconds. In the board
+meeting it costs you a bit more.
 
 ![A terminal. SQL says that an order of 100 euros was 400. The same mistake in Heresy is refused with the reason and three ways to fix it, and a green mutant says NOPE. Then the right program prints a table where one order waits for its exchange rate. At the end a change is proven to keep every number the same, and the mutant puts on glasses and says Q.E.D.](docs/assets/demo.gif)
 
