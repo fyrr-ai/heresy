@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="#how-it-works">How it works</a> ·
+  <a href="#who-notices">Who notices?</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#the-seven-deadly-sins-of-sql">Seven deadly sins</a> ·
   <a href="#change-it-without-fear">Proofs</a> ·
@@ -12,14 +13,11 @@
   <a href="#questions">Questions</a>
 </p>
 
-**Heresy is an experimental language that compiles to SQL and says NOPE to wrong numbers.** It is to
-SQL what TypeScript is to JavaScript, with more slime.
+Heresy is an experimental language that compiles to SQL. It is to SQL what TypeScript is to JavaScript:
+the compiler finds the mistakes before the query runs.
 
-Nobody reads SQL any more. Agents write it, it always runs, and it always returns a number. Orders
-counted twice? Euros added to dollars? SQL does not mind. You find out in the board meeting.
-
-Heresy finds out when it compiles. There the mistake costs your agent three seconds. In the board
-meeting it costs you a bit more.
+Agents write the SQL now and nobody reads it any more, so the compiler has to. We put 20 mistakes into
+the same small project: SQL caught none of them, dbt 6 and Heresy [18](#who-notices).
 
 ![A terminal. SQL says that an order of 100 euros was 400. The same mistake in Heresy is refused with the reason and three ways to fix it, and a green mutant says NOPE. Then the right program prints a table where one order waits for its exchange rate. At the end a change is proven to keep every number the same, and the mutant puts on glasses and says Q.E.D.](docs/assets/demo.gif)
 
@@ -43,6 +41,21 @@ Real output. The typing and the colours are faked, the errors are not.
 
 One thing is left for you, because no machine can know it: whether `revenue = sum(eur)` is what you
 call revenue. That is one line per number, not eighty lines of joins.
+
+## Who notices?
+
+We built the same three reports in SQL, dbt and Heresy. Then we made 20 mistakes in each of them, one at a
+time, and looked who complains.
+
+![20 mistakes as 20 little monsters in three rows. In the row of SQL all 20 grin and walk away. In the row of dbt with its 43 tests 6 are stuck in green slime and 14 walk away. In the row of Heresy, which has no test, 18 are stuck and 2 walk away.](docs/assets/caught.png)
+
+dbt runs the same SQL with all of its built-in tests. Of the 18 that Heresy caught, 13 did not compile and
+5 stopped the deploy script before it touched a table. Two got through everywhere: the source switched from
+euros to cents, and orders were counted on the wrong day. [All 20 mistakes](bench/README.md)
+
+We picked these mistakes ourselves. On 100 real bug fixes from public projects the gap is smaller: the
+tests in those projects would have caught 15, a full set of the usual dbt tests 22 to 35, Heresy 23 to 42.
+[How we counted](bench/README.md#100-real-bug-fixes)
 
 ## Meet NULL
 

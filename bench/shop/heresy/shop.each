@@ -1,0 +1,35 @@
+days in 'Europe/Prague'
+
+each customer is one customer_id in raw.customers
+each rate     is one currency, day in raw.rates
+
+each order is one order_id in raw.orders latest by updated_at {
+  -> customer or missing
+  -> rate or wait
+  time day
+  counts when status in ('paid', 'shipped') not ('cancelled')
+
+  day     = day(ordered_at)
+  country = customer.country else 'unknown'
+  eur     = amount * rate.eur_per_unit
+
+  measure orders  = count()
+  measure revenue = sum(eur)
+  measure exports = count() where country != 'DE'
+}
+
+each barrel is one order_id, barrel_no in raw.barrels, part of order {
+  measure litres = sum(litres)
+}
+
+each shelf is one goo, day in raw.stock {
+  time day
+  measure stock = sum(litres) at last day per goo
+}
+
+measure average_order = complete(revenue / orders)
+measure price         = complete(revenue / litres)
+
+table mart.daily  = orders, revenue, waiting(revenue) as waiting, litres by day, country
+table mart.months = exports, average_order, price by month
+table mart.stock  = stock by month, goo

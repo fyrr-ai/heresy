@@ -1,0 +1,144 @@
+{
+ "mistakes": [
+  {
+   "name": "gluttony",
+   "what": "The order is counted once for every barrel",
+   "SQL": null,
+   "dbt": null,
+   "Heresy": "compiler error[repeated]: this contains a value of `order`, and one `order` has many `barrel`"
+  },
+  {
+   "name": "lust",
+   "what": "Dollars are added to euros",
+   "SQL": null,
+   "dbt": null,
+   "Heresy": "compiler error: nothing in this number can wait"
+  },
+  {
+   "name": "greed",
+   "what": "The stock of every day is added up",
+   "SQL": null,
+   "dbt": null,
+   "Heresy": "compiler error[level]: this is a level at a `day`, a sum over several days counts the same pieces again"
+  },
+  {
+   "name": "sloth",
+   "what": "Orders of unknown customers fail a condition in silence",
+   "SQL": null,
+   "dbt": "test not_null_int_orders_country",
+   "Heresy": "compiler error[missing]: `customer` may be missing here"
+  },
+  {
+   "name": "wrath",
+   "what": "The price is an average of averages",
+   "SQL": null,
+   "dbt": null,
+   "Heresy": "compiler error[ratio]: the average of ratios is not the ratio of the whole"
+  },
+  {
+   "name": "envy",
+   "what": "The average divides by orders whose money is not there yet",
+   "SQL": null,
+   "dbt": null,
+   "Heresy": "compiler error[same-rows]: `revenue` leaves out the rows that wait for their `rate`, `orders` counts them"
+  },
+  {
+   "name": "pride",
+   "what": "Nobody says that a number is not finished",
+   "SQL": null,
+   "dbt": null,
+   "Heresy": "compiler error[gap]: `revenue` leaves out the rows that wait for their `rate`, and nobody would see it"
+  },
+  {
+   "name": "half a key",
+   "what": "The rate is looked up by currency, the day is forgotten",
+   "SQL": null,
+   "dbt": "test unique_int_orders_order_id",
+   "Heresy": "compiler error[one-partner]: one `rate` is found by (currency, day), this link gives 1 of 2 parts"
+  },
+  {
+   "name": "every version",
+   "what": "An order counts again whenever its status changes",
+   "SQL": null,
+   "dbt": "test unique_stg_orders_order_id",
+   "Heresy": "source raw.orders has several rows for one order"
+  },
+  {
+   "name": "zero",
+   "what": "A missing rate becomes 0",
+   "SQL": null,
+   "dbt": null,
+   "Heresy": "compiler error: nothing in this number can wait; error[made-up]: nobody has measured this 0"
+  },
+  {
+   "name": "inner join",
+   "what": "Orders of unknown customers are lost",
+   "SQL": null,
+   "dbt": null,
+   "Heresy": "source a order without its customer (the link has no `or ...`)"
+  },
+  {
+   "name": "no filter",
+   "what": "Cancelled orders count",
+   "SQL": null,
+   "dbt": null,
+   "Heresy": "compiler error[state]: which `order` count? `status` goes through 'paid', 'shipped', 'cancelled'"
+  },
+  {
+   "name": "one l",
+   "what": "The filter looks for 'canceled', the source writes 'cancelled'",
+   "SQL": null,
+   "dbt": null,
+   "Heresy": "compiler error[closed-list]: 'canceled' is not one of the values of this column: paid, shipped, cancelled; error[state]: and 'cancelled'? This rule about `status` does not say"
+  },
+  {
+   "name": "time zone",
+   "what": "The day ends in London, the shop is in Prague",
+   "SQL": null,
+   "dbt": null,
+   "Heresy": "compiler error[day]: which day a moment belongs to depends on the zone"
+  },
+  {
+   "name": "upside down",
+   "what": "The amount is divided by the rate",
+   "SQL": null,
+   "dbt": null,
+   "Heresy": "compiler error[currency]: this adds amounts in different units: the currency in order.currency^2 / EUR"
+  },
+  {
+   "name": "new status",
+   "what": "The shop invents the status 'returned'",
+   "SQL": null,
+   "dbt": "test accepted_values_stg_orders_status__paid__shipped__cancelled",
+   "Heresy": "source raw.orders.status has a value that nobody has described (known: paid, shipped, cancelled)"
+  },
+  {
+   "name": "twins",
+   "what": "A customer is suddenly there twice",
+   "SQL": null,
+   "dbt": "test unique_stg_customers_customer_id",
+   "Heresy": "source raw.customers has several rows for one customer"
+  },
+  {
+   "name": "cents",
+   "what": "The shop sends cents instead of euros",
+   "SQL": null,
+   "dbt": null,
+   "Heresy": null
+  },
+  {
+   "name": "half a file",
+   "what": "The export of the orders breaks off",
+   "SQL": null,
+   "dbt": "test relationships_stg_barrels_order_id__order_id__ref_stg_orders_",
+   "Heresy": "source a barrel without its order (the link has no `or ...`)"
+  },
+  {
+   "name": "wrong day",
+   "what": "An order counts on the day of its last change",
+   "SQL": null,
+   "dbt": null,
+   "Heresy": null
+  }
+ ]
+}

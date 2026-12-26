@@ -6,7 +6,7 @@
 
 Needs `sin`, `duckdb` and `z3` on the path.
 """
-import csv, datetime, os, pathlib, re, shutil, subprocess, sys, tempfile
+import csv, datetime, json, os, pathlib, re, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
@@ -84,11 +84,22 @@ def main():
         if says.split(",")[0] not in real or ("proven" in says) != ("proven" in real): wrong.append(f"{change}: {says}\n--- real\n{real}")
     if f"```text\n{answers[2]}\n```" not in text: wrong.append(f"`sin same` says\n{answers[2]}")
 
+    # who notices: the claims are what bench/ says, and SQL and Heresy are asked again
+    bench = ROOT / "bench"; page = (bench / "README.md").read_text(); marks = json.loads((bench / "results.json").read_text())["mistakes"]
+    caught = {t: sum(bool(m[t]) for m in marks) for t in ("SQL", "dbt", "Heresy")}; early = sum((m["Heresy"] or "").startswith("compiler") for m in marks)
+    for says in (f"We put {len(marks)} mistakes into the same small project: SQL caught none of them, dbt {caught['dbt']} and Heresy [{caught['Heresy']}]", f"Of the {caught['Heresy']} that Heresy caught, {early} did not compile and {caught['Heresy'] - early} stopped"):
+        if caught["SQL"] or says not in " ".join(text.split()): wrong.append(f"bench/results.json does not say: {says}")
+    expect("bench/README.md", [[m["what"]] + [bool(m[t]) for t in caught] for m in marks], [[r[0]] + ["got away" not in c for c in r[1:]] for r in rows(page, "<!-- mistakes -->")])
+    run("python3 bench/run.py --check SQL Heresy > /dev/null", ROOT)
+    real = list(csv.DictReader(open(bench / "real.csv"))); both = lambda *k, v: (sum(all(r[c] == v for c in k) for r in real), sum(any(r[c] == v for c in k) for r in real))
+    says = "would have caught {}, a full set of the usual dbt tests {} to {}, Heresy {} to {}".format(both("tests there", v="yes")[0], *both("dbt 1", "dbt 2", v="yes"), *both("heresy 1", "heresy 2", v="A"))
+    if says not in " ".join(text.split()): wrong.append(f"bench/real.csv says: {says}")
+
     # no link goes nowhere
     heads = {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.*)$", re.sub(r"```.*?```", "", text, flags=re.S), re.M)}
     for link in re.findall(r"\]\(([^)\s]+)\)|(?:href|src)=\"([^\"]+)\"", text):
         link = link[0] or link[1]
-        if not (link.startswith("http") or link[1:] in heads if link[0] in "#h" else (ROOT / link).exists()): wrong.append(f"{link} leads nowhere")
+        if not (link.startswith("http") or link[1:] in heads if link[0] in "#h" else (ROOT / link.split("#")[0]).exists()): wrong.append(f"{link} leads nowhere")
     for picture in (ROOT / "docs/assets").rglob("*.*"):
         if str(picture.relative_to(ROOT)) not in text: wrong.append(f"nobody sees {picture.name}")
 

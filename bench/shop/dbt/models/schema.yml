@@ -1,0 +1,59 @@
+# Every test that comes with dbt, wherever it holds for the right project.
+version: 2
+sources:
+  - name: raw
+    tables: [{name: orders}, {name: barrels}, {name: customers}, {name: rates}, {name: stock}]
+models:
+  - name: stg_orders
+    columns:
+      - {name: order_id, data_tests: [unique, not_null]}
+      - {name: customer_id, data_tests: [not_null]}
+      - {name: day, data_tests: [not_null]}
+      - {name: currency, data_tests: [not_null, {accepted_values: {arguments: {values: [EUR, USD]}}}]}
+      - {name: amount, data_tests: [not_null]}
+      - {name: status, data_tests: [not_null, {accepted_values: {arguments: {values: [paid, shipped, cancelled]}}}]}
+  - name: stg_barrels
+    data_tests: [{unique: {arguments: {column_name: "order_id || '-' || barrel_no"}}}]
+    columns:
+      - {name: order_id, data_tests: [not_null, {relationships: {arguments: {to: ref('stg_orders'), field: order_id}}}]}
+      - {name: barrel_no, data_tests: [not_null]}
+      - {name: litres, data_tests: [not_null]}
+  - name: stg_customers
+    columns:
+      - {name: customer_id, data_tests: [unique, not_null]}
+      - {name: country, data_tests: [not_null]}
+  - name: stg_rates
+    data_tests: [{unique: {arguments: {column_name: "currency || '-' || day"}}}]
+    columns:
+      - {name: currency, data_tests: [not_null]}
+      - {name: day, data_tests: [not_null]}
+      - {name: eur_per_unit, data_tests: [not_null]}
+  - name: stg_stock
+    data_tests: [{unique: {arguments: {column_name: "goo || '-' || day"}}}]
+    columns:
+      - {name: goo, data_tests: [not_null]}
+      - {name: day, data_tests: [not_null]}
+      - {name: litres, data_tests: [not_null]}
+  - name: int_orders
+    columns:
+      - {name: order_id, data_tests: [unique, not_null, {relationships: {arguments: {to: ref('stg_orders'), field: order_id}}}]}
+      - {name: day, data_tests: [not_null]}
+      - {name: country, data_tests: [not_null]}
+  - name: daily
+    data_tests: [{unique: {arguments: {column_name: "day || '-' || country"}}}]
+    columns:
+      - {name: day, data_tests: [not_null]}
+      - {name: country, data_tests: [not_null]}
+      - {name: orders, data_tests: [not_null]}
+      - {name: revenue, data_tests: [not_null]}
+      - {name: litres, data_tests: [not_null]}
+  - name: months
+    columns:
+      - {name: month, data_tests: [unique, not_null]}
+      - {name: exports, data_tests: [not_null]}
+  - name: stock
+    data_tests: [{unique: {arguments: {column_name: "month || '-' || goo"}}}]
+    columns:
+      - {name: month, data_tests: [not_null]}
+      - {name: goo, data_tests: [not_null]}
+      - {name: stock, data_tests: [not_null]}

@@ -1,0 +1,101 @@
+repository,commit,what was wrong,tests there,dbt 1,dbt 2,heresy 1,heresy 2
+mozilla/bigquery-etl,46d33042f1bc,App-store fees were missing from net recurring revenue,no,no,no,D,D
+tuva-health/tuva-core,925fc9ee1155,Null providers entered beneficiary attribution,yes,yes,yes,B,A
+mozilla/bigquery-etl,51ed307e045f,Scalar arrays were skipped in column counts,no,no,no,D,D
+mozilla/bigquery-etl,1364b2af17d5,BigQuery usage lost query identifiers and usernames,no,no,no,N,N
+mozilla/bigquery-etl,697d652e13e8,Desktop uptake event counts were sampled twice,no,no,no,D,D
+mozilla/bigquery-etl,60aab2319c3a,Blank attribution split add-on install totals,no,no,no,B,B
+mitodl/ol-data-platform,c3994ab89557,Program requirements overstated mandatory course counts,no,no,no,D,D
+fivetran/dbt_quickbooks,3deb962e9a24,Invoice credits lost sales-item account IDs,no,no,yes,B,B
+tuva-health/tuva-core,b1837dea1b5e,Distinct claim procedures shared an ID,yes,yes,yes,A,A
+mozilla/bigquery-etl,fa5b93dc8bfc,AdMarketplace filtered the wrong query field,no,no,no,B,B
+mozilla/bigquery-etl,e77c8ff90d97,Cross-app crash reports were counted more than once,no,no,no,N,N
+MIT-LCP/mimic-code,d274159bae48,KDIGO creatinine shortcut missed stage-three cases,no,no,no,B,D
+tuva-health/tuva-core,19f50c9109cb,A quoted literal erased office-based surgery classifications,no,no,no,N,N
+mozilla/bigquery-etl,41f8baebd757,Migrated Firefox users were excluded from desktop KPIs,no,no,no,D,D
+mozilla/bigquery-etl,3f51a05764ac,Orthodox Christmas used the New Year's flag date,no,no,no,B,D
+mitodl/ol-data-platform,c860e0b3dc39,Late tracking logs disappeared from problem-event reports,no,no,no,A,A
+mozilla/bigquery-etl,34cc6dcf803a,Firestore deletes repeatedly entered the subscription changelog,yes,yes,yes,A,A
+mitodl/ol-data-platform,c6fc49c5246d,Re-enrollment left old rows in enrollment data,yes,yes,yes,B,B
+mozilla/bigquery-etl,51c89cddb160,Old Android builds polluted nightly telemetry health,no,no,no,D,D
+cagov/caldata-mdsa-caltrans-pems,ee607b31b43b,Bad traffic-detector samples never reached imputation,no,no,no,B,A
+mitodl/ol-data-platform,717d0ff6c9f0,MicroMasters joins misattributed and duplicated enrollments,yes,yes,yes,B,A
+mitodl/ol-data-platform,16600519acc6,Airbyte append history repeated course videos and metadata,yes,yes,yes,A,A
+mitodl/ol-data-platform,c44749a048e3,Deleted Residential grades reappeared in reporting,no,no,no,B,B
+cagov/caldata-mdsa-caltrans-pems,a88524f940e4,Duplicate detector metadata multiplied traffic readings,no,yes,yes,A,A
+fivetran/dbt_shopify,d9df7044d5f3,Shopify repeat customers could appear as new,no,no,no,A,A
+cagov/caldata-mdsa-caltrans-pems,48e9b68de401,Imputation regressions matched neighboring stations from other dates,no,no,yes,B,A
+mozilla/bigquery-etl,eb3238580554,Stripe reporting omitted available touch attribution,no,no,no,D,D
+cagov/caldata-mdsa-caltrans-pems,5f147683fb92,HOV distance penetration always showed one hundred percent,no,no,no,B,B
+fivetran/dbt_quickbooks,23e20c2c694f,Vendor credits posted to an income account,no,no,no,D,D
+tuva-health/tuva-core,d72bf3a74b42,Encounter cost reports repeated unrelated benchmark values,no,no,yes,A,A
+ccao-data/data-architecture,11af82a3bdd1,Parcel addresses retained embedded null characters,no,no,no,N,N
+tuva-health/tuva-core,c69f6009259a,Formatting differences erased valid normalized medical codes,no,no,no,B,D
+cagov/caldata-mdsa-caltrans-pems,bf5b28e67fc5,Empty traffic intervals retained missing imputed speeds,no,no,no,D,D
+cal-itp/data-infra,f26b2970ab23,Littlepay status updates duplicated settlement transactions,no,no,yes,B,A
+fivetran/dbt_zendesk,0baeb69a6aa5,Zendesk reply SLA used the initial schedule throughout,unknown,no,no,D,D
+fivetran/dbt_quickbooks,89242ebc2392,Explicit invoice sales accounts lost to fallback accounts,no,no,no,D,D
+tuva-health/tuva-core,d07e82a21a01,Overlapping visits vanished from readmission reporting,no,no,no,B,D
+mitodl/ol-data-platform,521a566d0f59,MicroMasters runs lacked their known course keys,yes,no,yes,B,B
+tuva-health/tuva-core,3de6958d324b,Case-sensitive pivots erased claims codes and dates,no,no,no,B,A
+mitodl/ol-data-platform,1661a2f67df2,Stale dimension versions stayed current after recovery,yes,no,yes,N,A
+mitodl/ol-data-platform,4986baaa8fd7,Username joins duplicated MITx engagement events,yes,yes,yes,A,A
+mitodl/ol-data-platform,1a835d8d72b7,Revoked program certificates still counted as earned,no,no,no,D,D
+MIT-LCP/mimic-code,6df86e563d2d,Inch-only height rows lost patient and time keys,no,yes,yes,A,A
+mitodl/ol-data-platform,b894a530f434,Trino course history omitted some course blocks,unknown,no,no,N,E
+MIT-LCP/mimic-code,6ccc81fa4dc5,Nonarterial specimens entered first-day SOFA oxygenation scores,no,no,no,D,D
+cal-itp/data-infra,c053a4e2f7e8,Transit safety records lost nonnumeric vehicle identifiers,no,no,no,N,A
+mitodl/ol-data-platform,09a233b42f34,Deleted Zendesk tickets remained in feedback reporting,no,no,no,D,A
+tuva-health/tuva-core,ba17a66bca1b,Encounter diagnosis type copied the diagnosis code,no,no,yes,B,B
+cal-itp/data-infra,89b83350157f,Vehicle direction disappeared when the next position was missing,no,no,no,D,D
+fivetran/dbt_shopify,781f15c4a4fa,Shopify line totals omitted invoice-level remainder,no,no,no,C,B
+ccao-data/data-architecture,e313087555fa,Parcel class cleanup dropped valid class characters,unknown,no,no,N,N
+cagov/caldata-mdsa-caltrans-pems,da0ed2a2ecd8,Debug dates restricted available traffic regression coefficients,no,no,no,D,D
+tuva-health/tuva-core,1a12ce4f6199,PMPM pivots multiplied facts across data sources,yes,yes,yes,A,A
+cal-itp/data-infra,70262509ff6a,Repeated Enghouse settlement records inflated transaction totals,no,no,no,B,B
+tuva-health/tuva-core,b8c8119791bf,Clinical encounter facts suppressed recorded paid amounts,no,no,no,B,B
+cal-itp/data-infra,82ded47cf107,Updated Enghouse transactions survived hash-only deduplication,no,no,yes,B,B
+tuva-health/tuva-core,765cb9c753cc,Claims quality drilldowns displayed the wrong field values,no,no,no,B,N
+tuva-health/tuva-core,eb4e6db84bc8,Dotted diagnosis codes inflated data-quality invalid counts,no,no,no,B,D
+cal-itp/data-infra,8300b421d5e5,Organization names split a single GTFS expiration issue,no,no,yes,B,A
+ccao-data/data-architecture,7fe6c33f6b77,Dummy parcel identifiers appeared in published parcel views,no,no,no,B,B
+cal-itp/data-infra,e7a146e442d2,Null urban-area names fragmented monthly ridership stats,no,no,yes,B,A
+cal-itp/data-infra,fd71594f3a59,Unnested GTFS issue arrays multiplied issue rows,yes,yes,yes,N,A
+ccao-data/data-architecture,c4fdff69b2aa,Neighbor joins duplicated residential property input rows,unknown,yes,yes,A,A
+cal-itp/data-infra,79161914d1c0,Health probes inflated benefits application event totals,no,no,no,D,D
+fivetran/dbt_netsuite,379cb286ea70,Late Netsuite lines disappeared from financial reporting,no,no,no,A,A
+cal-itp/data-infra,987ba6e7aeef,Redundant fare adjustments duplicated micropayment records,unknown,yes,yes,A,A
+fivetran/dbt_quickbooks,d6668e1256d3,QuickBooks expenses omitted other expenses and cost of goods,no,no,no,D,D
+cal-itp/data-infra,2bed915c224c,Missing fleet data blanked available comparison values,no,no,no,B,B
+ccao-data/data-architecture,ee0e7f58e740,Parcel proximity output repeated parcel-year rows,no,yes,yes,N,A
+ccao-data/data-architecture,e7b197964a5b,Assessment rollover misclassified pre-mailed parcel values,unknown,no,no,D,D
+fivetran/dbt_stripe,588f2485d9c8,Stripe invoice unit prices lost their fractions,no,no,no,A,A
+fivetran/dbt_stripe,7cfdfc5ea37e,Multiple disputes repeated Stripe balance transactions,no,yes,yes,A,A
+fivetran/dbt_zendesk,1514aa9afbce,Reopened Zendesk tickets understated reply SLA durations,unknown,no,no,D,D
+cal-itp/data-infra,609693433b5e,NTD service checks computed the wrong annual change,no,no,no,B,A
+ccao-data/data-architecture,bdbf827ad6a3,Condo multiline counts used expanded output rows,no,no,no,B,D
+cagov/caldata-mdsa-caltrans-pems,71ec0be8a2c0,Detector metadata mixed samples across detector identities,no,no,yes,B,A
+cagov/caldata-mdsa-caltrans-pems,e78cccfcee68,Geography changes split monthly detector totals,no,yes,yes,B,B
+fivetran/dbt_quickbooks,c96c8d8e83aa,QuickBooks invoices linked to records from other sources,no,no,no,B,A
+MIT-LCP/mimic-code,a817804b7149,MIMIC-IV height lost inch-only observation keys,no,yes,yes,A,A
+cagov/caldata-mdsa-caltrans-pems,37aed228c891,Recent station performance returned one older date,no,no,no,B,D
+ccao-data/data-architecture,236e8cca25f1,Multiple annual runs duplicated property comparables,yes,yes,yes,A,A
+fivetran/dbt_shopify,cc2f026f8725,Shopify GraphQL cohorts lost incremental lifetime metrics,no,no,no,A,A
+fivetran/dbt_zendesk,1ca031f3db54,Deleted schedules could drive Zendesk business times,no,no,no,D,D
+fivetran/dbt_stripe,348c8954b551,Multiple Stripe refunds duplicated invoice lines,yes,yes,yes,A,A
+ccao-data/data-architecture,ca4244dd1af2,Null comparison classes hid parcel class mismatches,no,no,no,N,N
+fivetran/dbt_netsuite,72f3fcfd9e6a,Netsuite balance sheet omitted system account numbers,no,no,yes,D,B
+fivetran/dbt_netsuite,84bfa8ab4464,Missing self-exchange rates erased Netsuite converted amounts,no,no,no,B,A
+cagov/caldata-mdsa-caltrans-pems,c68b350b721d,Detector status borrowed constant occupancy from other days,no,no,yes,A,A
+MIT-LCP/mimic-code,7e4b7693ec77,MIMIC-III initial MELD could exceed forty,no,no,no,B,B
+snowplow/dbt-snowplow-unified,c8760f7dc9cd,Language seed duplicates multiplied Snowplow sessions,yes,yes,yes,A,A
+fivetran/dbt_shopify,470b8dad1b1a,Orderless increments blanked Shopify lifetime cohort figures,no,no,no,A,A
+ccao-data/data-architecture,379d7d83c79f,PINVAL emitted assessment rows with no card,no,yes,yes,B,A
+snowplow/dbt-snowplow-unified,fd1ec43f53e9,Non-view events inflated Snowplow session view counts,no,no,no,D,D
+MIT-LCP/mimic-code,67ad6b38551e,Canceled cultures appeared positive in MIMIC-IV,no,no,no,D,D
+ccao-data/data-architecture,899090a9f273,Document variants hid parcels-per-sale counts,no,no,no,B,A
+fivetran/dbt_zendesk,95dafc5afded,Zendesk always reported zero unreplied tickets,no,no,no,B,B
+fivetran/dbt_quickbooks,e7b6059ae479,Unpaid QuickBooks balances missed overdue status,no,no,no,D,D
+fivetran/dbt_shopify,67faaaf61313,Shopify discount rows shared a supposedly unique key,yes,yes,yes,A,A
+ccao-data/data-architecture,3db425984dc2,Zero foreclosures showed as a missing rate,no,no,no,B,B
+fivetran/dbt_zendesk,0b73c19d63c4,Outside-hours Zendesk tickets disappeared from SLA reporting,unknown,no,no,B,N

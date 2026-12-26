@@ -3,3 +3,5 @@ __pycache__/
 *.duckdb
 *.duckdb.wal
 /docs/art/fonts/
+/bench/shop/dbt/target/
+/bench/shop/dbt/logs/
