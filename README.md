@@ -1,0 +1,336 @@
+<p align="center">
+  <img src="docs/assets/banner.png" alt="HERESY in dripping green letters over a lake of glowing slime at night. In front of the moon stands NULL, a green mutant janitor in purple overalls with a slimy mop. Two barrels with skulls leak into the lake, and a rubber duck with three eyes swims past.">
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#the-seven-deadly-sins-of-sql">Seven deadly sins</a> ·
+  <a href="#change-it-without-fear">Proofs</a> ·
+  <a href="#the-whole-language-on-one-page">The language</a> ·
+  <a href="#what-it-cannot-do">Limits</a> ·
+  <a href="#questions">Questions</a>
+</p>
+
+SQL answers every question, even the ones that make no sense. **Heresy asks back.**
+
+It is an experimental language for data transformations. You write what one row is and what a number
+means. The compiler writes the SQL for DuckDB and ClickHouse, and refuses when the number would lie.
+
+![A terminal. SQL says that an order of 100 euros was 400. The same mistake in Heresy is refused with the reason and three ways to fix it, and a green mutant says NOPE. Then the right program prints a table where one order waits for its exchange rate. At the end a change is proven to keep every number the same, and the mutant puts on glasses and says Q.E.D.](docs/assets/demo.gif)
+
+Real output. The typing and the colours are faked, the errors are not.
+[How it was recorded](docs/art/demo.py).
+
+## Meet NULL
+
+<img align="right" width="170" src="docs/assets/null.png" alt="NULL, a lumpy green mutant with one big and one small eye, gives a thumbs up.">
+
+NULL was a data janitor. One night there was a wet floor, a `LEFT JOIN` and an open barrel of
+undocumented SQL. What climbed out was green, furious and allergic to wrong numbers. NULL now reads
+every program before it becomes SQL.
+
+## Quick start
+
+Slime Inc. sells slime by the barrel. Its data looks like yours: one order was exported twice, one
+customer is in no table, and one dollar rate has not arrived yet.
+
+You need [Rust](https://rustup.rs) 1.88 or later and [DuckDB](https://duckdb.org).
+
+```sh
+git clone https://github.com/fyrr-ai/heresy && cd heresy
+cargo install --path .                # installs one command: sin
+cd examples/slime
+duckdb slime.duckdb < data.sql
+```
+
+First ask in SQL. This is [the query everybody writes](examples/slime/usual.sql):
+
+```sh
+duckdb slime.duckdb < usual.sql
+```
+
+<!-- run: cd examples/slime && duckdb slime.duckdb < data.sql && duckdb slime.duckdb < usual.sql -->
+```text
+┌────────────┬─────────┬────────┬───────────────┬────────┐
+│    day     │ country │ orders │    revenue    │ litres │
+│    date    │ varchar │ int64  │ decimal(38,8) │ int128 │
+├────────────┼─────────┼────────┼───────────────┼────────┤
+│ 2026-10-30 │ CZ      │      4 │  400.00000000 │    500 │
+│ 2026-10-30 │ DE      │      1 │   90.00000000 │    200 │
+│ 2026-10-31 │ CZ      │      1 │          NULL │    100 │
+│ 2026-10-31 │ NULL    │      1 │   40.00000000 │     80 │
+└────────────┴─────────┴────────┴───────────────┴────────┘
+```
+
+On October 30 one customer from CZ bought 250 litres for 100 €. SQL says 4 orders, 400 € and
+500 litres, and it is sure to eight decimal places.
+
+Now ask in Heresy. This is the whole program, next to
+[a description of the five source tables](examples/slime/raw.each):
+
+<!-- file: examples/slime/slime.each -->
+```sql
+days in 'UTC'
+
+each customer is one customer_id in raw.customers
+each rate     is one currency, day in raw.rates
+
+each order is one order_id in raw.orders latest by updated_at {
+  -> customer or missing                 -- no customer? The order still counts
+  -> rate or wait                        -- no rate yet? It waits, and you see that it waits
+  time day
+  counts when status in ('paid', 'shipped') not ('cancelled')
+
+  day     = day(ordered_at)
+  country = customer.country else 'unknown'
+  eur     = amount * rate.eur_per_unit   -- [currency] * [EUR/currency] = [EUR]
+
+  measure orders  = count()
+  measure revenue = sum(eur)
+}
+
+each barrel is one order_id, barrel_no in raw.barrels, part of order {
+  measure litres = sum(litres)
+}
+
+each shelf is one goo, day in raw.stock {
+  time day
+  measure stock = sum(litres) at last day per goo
+}
+
+table mart.daily = orders, revenue, waiting(revenue) as waiting, litres by day, country
+table mart.goo   = stock by goo
+```
+
+```sh
+sin check *.each                      # fine: 5 kinds of rows, 4 numbers, 2 outputs
+sin sql *.each | duckdb slime.duckdb
+```
+
+<!-- mart.daily -->
+| day | country | orders | revenue | waiting | litres | What happened |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Oct&nbsp;30 | CZ | 1 | 100 | 0 | 250 | Exported twice, two barrels, counted once. |
+| Oct&nbsp;30 | DE | 1 | 90 | 0 | 200 | 100 dollars at the rate of that day. The cancelled order is not here. |
+| Oct&nbsp;31 | CZ | 1 | 0 | 1 | 100 | No dollar rate yet. The order waits, and the table says so. |
+| Oct&nbsp;31 | unknown | 1 | 40 | 0 | 80 | Nobody knows customer 99. The money is real anyway. |
+
+Both files have 44 lines, and 77 lines of SQL come out. Read them, run them, commit them. `sin` only prints and never
+connects to your warehouse. For ClickHouse add `--click`.
+
+## The seven deadly sins of SQL
+
+SQL commits every one of them without a word. Heresy refuses every one of them and tells you why.
+
+<!-- sins -->
+| Sin | What it did | SQL says | The truth | Why Heresy says no |
+| --- | --- | ---: | ---: | --- |
+| [**Gluttony**](examples/sins/gluttony.each) | Served the order again with every barrel | [200 €](examples/sins/gluttony.sql) | 100 € | the sum would count it once for every `barrel` |
+| [**Lust**](examples/sins/lust.each) | Put euros and dollars into one bed | [200](examples/sins/lust.sql) | 200 what? | 10 dollars and 10 crowns are not 20 of anything |
+| [**Greed**](examples/sins/greed.each) | Added up the stock of two days | [20 barrels](examples/sins/greed.sql) | 10 barrels | a sum over several days counts the same pieces again |
+| [**Sloth**](examples/sins/sloth.each) | Joined left and never asked who has no partner | [1 order](examples/sins/sloth.sql) | 1 or 2, ask | a row without a partner would silently fail the condition |
+| [**Wrath**](examples/sins/wrath.each) | Took the average of averages | [5.50 €/l](examples/sins/wrath.sql) | 1.01 €/l | a day with one order would weigh as much as a day with a thousand |
+| [**Envy**](examples/sins/envy.each) | Divided by rows that belong to somebody else | [50 €](examples/sins/envy.sql) | 100 € | the two numbers are made of different rows |
+| [**Pride**](examples/sins/pride.each) | Published a number that was not finished | [100 €](examples/sins/pride.sql) | nobody knows yet | a number that is not complete yet looks like any other number |
+
+NULL is rude but helpful. Every refusal says where, why and how to fix it:
+
+<!-- run: cd examples/sins && sin check gluttony.each -->
+```text
+error[repeated]: this contains a value of `order`, and one `order` has many `barrel`
+  gluttony.each:7:25
+  |   measure revenue = sum(order.eur)
+  |                         ^^^^^^^^^
+  why: the sum would count it once for every `barrel`
+  fix: if it is an amount of the order: define the number in `each order`
+  fix: if it is a price or a rate: say so where it is described, for example `[EUR/piece]`
+  fix: if every barrel has it in full: `[EUR/barrel]`
+```
+
+## How does it know?
+
+You never write a join or a `group by`, so you cannot write a wrong one. The compiler follows three
+things through the whole program, the way other compilers follow types:
+
+- **Keys.** A link leads to one partner, found by its whole key. It cannot multiply rows.
+- **Units.** `[currency] * [EUR/currency] = [EUR]`. Euros never meet dollars in a sum, and a stock
+  level never adds up over days.
+- **Gaps.** A row without its partner is `missing`, has to `wait` or is out (`skip`). You say which.
+  A number that waits never appears without saying so.
+
+`sin describe *.each` prints what it knows: every name with its type, its unit and how it adds up.
+
+## Change it without fear
+
+<img align="right" width="170" src="docs/assets/null-proof.png" alt="NULL wears round glasses and raises one finger.">
+
+Will the numbers move? That is a question for a proof, not for a prayer.
+
+```sh
+cp -r ../slime ../before              # then change something in slime.each
+sin same ../before/*.each to *.each
+```
+
+<!-- same -->
+| You change | `sin same` says |
+| --- | --- |
+| `sum(eur)` to `sum(eur) where not (status = 'cancelled')` | the same numbers, proven for every database that keeps the promises |
+| the order of a list, or a formula into two steps | the same by definition |
+| `or missing` to `or skip` | other numbers, and the smallest data that shows it: |
+
+```text
+other numbers in mart.daily
+for example
+    raw.orders  ordered_at 2026-03-10 12:00 · currency EUR · amount 100 · status paid
+    mart.daily  2026-03-10, unknown: orders 1 · revenue 0 · waiting 1 · litres 0 → no row
+```
+
+One order is enough to see what broke. The proof comes from [Z3](https://github.com/Z3Prover/z3), the
+example from thousands of tiny databases that `sin` makes up and runs in your local `duckdb`. If
+neither decides it, you read `tried and not proven`. For a pull request, `sin review` prints the
+sentences that changed and what they do.
+
+## Let your agent sin
+
+An agent writes wrong SQL exactly as fast as right SQL, and both look fine. A Heresy program is
+short enough for you to read, and the compiler reads it before you do. Paste this:
+
+```text
+Write my data transformations in Heresy instead of SQL. First read
+https://raw.githubusercontent.com/fyrr-ai/heresy/main/examples/tour/tour.each, the whole
+language on one page. Run `sin check` after every edit. When it refuses, read `why` and `fix`
+and repair the cause. When you change something that exists, show me what `sin same` says.
+```
+
+## The whole language on one page
+
+[tour.each](examples/tour/tour.each) compiles, and `sin test` replays the example at its end.
+
+<details>
+<summary>Show the page</summary>
+
+<!-- file: examples/tour/tour.each -->
+```sql
+-- The whole language on one page. It compiles.
+days in 'Europe/Prague'                       -- whose calendar turns moments into days
+
+-- 1. What other systems write. Every line is a promise.
+source raw.orders {
+  order_id     int
+  customer_id  int
+  seller_id    int or null means none         -- without `or null` a value is promised
+  ordered_at   time                           -- a moment, in UTC
+  currency     text
+  amount       decimal [currency]             -- a unit: [EUR], or the column that names it
+  status       state in ('paid', 'shipped', 'cancelled')                  -- a closed list
+  note         text or '' means none          -- an empty text is no text
+  updated_at   time
+}
+source raw.barrels { order_id int  barrel_no int  goo text  litres int [litre] }
+source raw.people  { person_id int  country text  updated_at time }
+source raw.rates   { currency text  day date  eur_per_unit decimal [EUR/currency] }
+source raw.stock   { goo text  day date  litres int [litre] at day }      -- a level, not a flow
+
+-- 2. What one row is. There are no joins: a link leads to one partner, found by its key.
+each person is one person_id in raw.people latest by updated_at           -- the newest version
+each rate   is one currency, day in raw.rates
+
+each order is one order_id in raw.orders latest by updated_at {
+  -- And if there is none? The row counts (missing), waits (wait) or is out (skip).
+  -- If you say nothing, there must be one.
+  customer -> person(customer_id) or missing
+  seller   -> person(seller_id) or missing
+  -> rate or wait
+
+  time day                                    -- the day it counts on
+  counts when status in ('paid', 'shipped') not ('cancelled')
+
+  day     = day(ordered_at)                   -- values of one row, written like in SQL
+  country = customer.country else 'unknown'   -- `else` stands for the missing partner
+  eur     = amount * rate.eur_per_unit        -- [currency] * [EUR/currency] = [EUR]
+  since 2026-11-01 eur = amount * rate.eur_per_unit * 0.9      -- another rule from that day on
+  volume  = sum(barrel.litres)                -- from its many rows
+  first   = min(day) per customer_id          -- among its siblings: next, previous, rank ...
+  require amount >= 0 'nobody gets paid for taking our slime'
+
+  measure orders    = count()                 -- a number over many rows
+  measure revenue   = sum(eur)
+  measure newcomers = count(distinct customer_id) where day = first
+}
+
+each barrel is one order_id, barrel_no in raw.barrels, part of order {    -- counts with its order
+  share = order.eur split by litres           -- its part of the money
+  measure litres_sold = sum(litres)
+  measure goo_revenue = sum(share)            -- sum(order.eur) would be gluttony
+}
+
+each shelf is one goo, day in raw.stock {
+  time day
+  measure stock = sum(litres) at last day per goo             -- a level never adds up over days
+}
+
+-- 3. What a number means when it is made of others. It is divided last, so it is right for
+--    a day and for a year. `complete`: empty as long as something waits.
+measure average_order = complete(revenue / orders)
+
+-- 4. Who wants to see it.
+table mart.months = orders, revenue, waiting(revenue) as waiting, average_order by month, country
+table mart.goo    = complete(goo_revenue) as revenue by month, goo when litres_sold > 100
+table mart.pace   = running(complete(revenue)) per month as so_far by day
+table mart.orders = *, seller.country else '?' as seller_country of each order  -- rows, not groups
+panel 'Stock'     = stock by day, goo
+alert 'Rates are late' = waiting(revenue) as waiting by day when waiting(revenue) > 20
+
+-- 5. What you agreed on. `sin test` replays it for ever.
+example 'an order without a rate waits' {
+  given raw.orders  order_id 1, customer_id 1, currency 'USD', amount 10, status 'paid',
+                    ordered_at '2026-10-31 12:00', updated_at '2026-10-31 12:00'
+  then  mart.months  month 2026-10-01, country 'unknown', orders 1, revenue 0, waiting 1
+}
+```
+
+</details>
+
+## What it cannot do
+
+- **It is an experiment.** The language will change, and your files will have to follow. Pin a commit.
+- **It only prints SQL.** No schedule, no incremental loads, no lineage website. Run the output with
+  what you have: cron, dbt, Dagster, a very patient intern.
+- **It speaks two dialects.** DuckDB and ClickHouse. Postgres, Snowflake, BigQuery and Databricks do
+  not work yet.
+- **It believes your promises.** If you say that `order_id` is a key and it is not, the number is
+  wrong. The compiler never sees your data.
+- **It does not know your business.** Call cancelled orders revenue, and it adds them up in perfect
+  euros.
+- **It does not know all of SQL.** What it cannot say goes in as plain SQL with a promised shape:
+  `from sql '...'`.
+- **On ClickHouse, days must lie between 1970 and 2149.** Others turn into wrong days without an
+  error. That is a sin of ours, and it is on the list.
+
+## Questions
+
+**Is this a joke?** The mutant is. The compiler is not.
+
+**Why is the command called `sin`?** You will type it all day, and `heresy` is exactly twice as long.
+
+**Why do the files end in `.each`?** A program says what *each* order and *each* barrel is.
+
+**Does it replace dbt?** No. dbt runs your models, Heresy writes what is inside. Every table comes out
+as one `select`, so it fits into a model.
+
+**Is my SQL really that bad?** Run [`usual.sql`](examples/slime/usual.sql) again.
+
+**Can I use it in production?** NULL also thought that the barrel was safe.
+
+**What does NULL think about all this?** `NULL`.
+
+## Contributing
+
+Did a wrong number get past NULL? That is the best bug report there is.
+[Confess](https://github.com/fyrr-ai/heresy/issues/new/choose) with the smallest program that shows
+it and the number you expected. New sins are welcome too: one `.each`, one `.sql` and one number that
+makes people nervous. [CONTRIBUTING.md](CONTRIBUTING.md) covers the rest.
+
+## License
+
+[Apache License 2.0](LICENSE). See [NOTICE](NOTICE).

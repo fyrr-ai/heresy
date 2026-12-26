@@ -1,0 +1,14 @@
+-- What other systems write. We only describe it.
+source raw.orders {
+  order_id     int
+  customer_id  int
+  ordered_at   time
+  currency     kind in ('EUR', 'USD') or other
+  amount       decimal [currency]                        -- the unit is in another column
+  status       state in ('paid', 'shipped', 'cancelled')
+  updated_at   time
+}
+source raw.barrels   { order_id int  barrel_no int  goo text  litres int [litre] }
+source raw.rates     { currency text  day date  eur_per_unit decimal [EUR/currency] }
+source raw.customers { customer_id int  country kind in ('CZ', 'DE') or other }
+source raw.stock     { goo text  day date  litres int [litre] at day }     -- a level, not a flow

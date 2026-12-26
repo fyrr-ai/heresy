@@ -1,0 +1,13 @@
+-- Envy: dividing by rows that are not yours.
+source raw.orders { order_id int  day date  currency text  amount decimal [currency] }
+source raw.rates  { currency text  day date  eur_per_unit decimal [EUR/currency] }
+
+each rate  is one currency, day in raw.rates
+each order is one order_id in raw.orders {
+  -> rate or wait
+  time day
+  measure orders  = count()
+  measure revenue = sum(amount * rate.eur_per_unit)
+}
+measure average_order = revenue / orders
+table mart.sin = average_order, waiting(revenue) as waiting by day

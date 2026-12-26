@@ -1,0 +1,8 @@
+-- Greed: the same barrels, counted again every day.
+source raw.stock { goo text  day date  barrels int [barrel] at day }
+
+each shelf is one goo, day in raw.stock {
+  time day
+  measure barrels = sum(barrels)
+}
+table mart.sin = barrels by month

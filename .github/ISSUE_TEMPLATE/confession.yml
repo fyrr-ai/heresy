@@ -1,0 +1,35 @@
+name: Confession
+description: A wrong number got past NULL, or a right one was refused.
+title: "Forgive me, NULL: "
+body:
+  - type: textarea
+    id: program
+    attributes:
+      label: The program
+      description: The smallest one that shows it. Rename your tables, NULL does not need to know where you work.
+      render: sql
+    validations:
+      required: true
+  - type: textarea
+    id: rows
+    attributes:
+      label: The rows
+      description: A few made-up ones are enough. Never paste real data.
+      placeholder: One order of 100 EUR with two barrels.
+  - type: input
+    id: expected
+    attributes:
+      label: The number you expected
+    validations:
+      required: true
+  - type: input
+    id: got
+    attributes:
+      label: The number you got, or the message
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: The commit
+      description: "`git rev-parse --short HEAD`"

@@ -1,0 +1,5 @@
+/target
+__pycache__/
+*.duckdb
+*.duckdb.wal
+/docs/art/fonts/
