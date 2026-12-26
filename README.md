@@ -12,16 +12,17 @@
   <a href="#questions">Questions</a>
 </p>
 
-<img align="right" width="124" src="docs/assets/dashboard.png" alt="An old monitor. A green line climbs so fast that it breaks out of the screen, and it drips.">
-
 **Nobody reads SQL any more.** Your agent writes it, your dashboard shows it, and you believe it.
 
-That would be fine if SQL ever said no. Give it an order with two barrels, and it counts the money
-twice. No error, no warning, just a very nice chart.
+The trouble is that wrong SQL looks exactly like right SQL: it runs, and it returns a number. One
+careless join counts your orders twice, nobody gets an error, and the company celebrates its best
+month ever.
 
-**Heresy is a small experimental language that your agent writes instead.** It compiles to plain SQL,
-and it refuses to compile what SQL lets through: money counted twice, euros added to dollars, orders
-that vanish in a join. The agent reads why, repairs it and tries again, all before you see a number.
+**Heresy is a small experimental language that your agent writes instead.** It is to SQL what
+TypeScript is to JavaScript: plain SQL comes out, but mistakes are caught before it runs. Orders
+counted twice, euros added to dollars, customers lost in a join: that does not compile. The agent is
+told why, repairs it and tries again. And when you change something, Heresy can prove that your
+numbers stay the same.
 
 ![A terminal. SQL says that an order of 100 euros was 400. The same mistake in Heresy is refused with the reason and three ways to fix it, and a green mutant says NOPE. Then the right program prints a table where one order waits for its exchange rate. At the end a change is proven to keep every number the same, and the mutant puts on glasses and says Q.E.D.](docs/assets/demo.gif)
 
@@ -32,7 +33,7 @@ Real output. The typing and the colours are faked, the errors are not.
 
 <table>
   <tr>
-    <td align="center" width="33%"><img width="118" src="docs/assets/agent.png" alt="A cheerful robot carries a tall pile of papers."></td>
+    <td align="center" width="33%"><img width="170" src="docs/assets/agent.png" alt="A purple octopus with a wild look writes with three pencils at once and holds up a sheet that says .each."></td>
     <td align="center" width="33%"><img width="170" src="docs/assets/null-nope.png" alt="A green mutant with a mop gives a paper back. It is stamped NOPE."></td>
     <td align="center" width="33%"><img width="157" src="docs/assets/duck.png" alt="A rubber duck with three eyes swims in slime and holds a sheet in its beak. It says SQL."></td>
   </tr>
@@ -145,13 +146,17 @@ Both files have 44 lines, and 77 lines of SQL come out. You may read them, but y
 
 ## Let your agent sin
 
-<img align="right" width="118" src="docs/assets/agent-horns.png" alt="The same robot with the same papers. It has grown red horns.">
+An agent writes wrong SQL exactly as fast as right SQL. It repairs it the same way:
 
-An agent writes wrong SQL exactly as fast as right SQL, and both look fine. Here it may sin as much
-as it likes. The compiler catches it, explains, and waits for the next try. You see what is left when
-they are done with each other.
+```text
+you    Why has our revenue doubled?
+agent  You're absolutely right! I joined the payments twice. Fixed!
+you    Now it is zero.
+agent  You're absolutely right!
+```
 
-Paste this:
+Here it may sin as much as it likes. The compiler catches it, says why, and waits for the next try.
+You only see what is left. Paste this:
 
 ```text
 Write my data transformations in Heresy instead of SQL. First read
@@ -192,13 +197,13 @@ error[repeated]: this contains a value of `order`, and one `order` has many `bar
 
 ## How does it know?
 
-<img align="right" width="157" src="docs/assets/rats.png" alt="Six rats sit on top of each other.">
+<img align="right" width="157" src="docs/assets/rat.png" alt="A shabby rat with a torn ear holds a sheet that says ON. Somebody has bitten off a corner.">
 
 Nobody writes a join or a `group by` here, so nobody can write a wrong one. The compiler follows
 three things through the whole program, the way other compilers follow types:
 
-- **Keys.** A link leads to one partner, found by its whole key. It cannot multiply rows. (We had two
-  rats. Then somebody forgot the `on`.)
+- **Keys.** A link leads to one partner, found by its whole key. It cannot multiply rows,
+  and there is no `ON` that a rat could eat.
 - **Units.** `[currency] * [EUR/currency] = [EUR]`. Euros never meet dollars in a sum, and a stock
   level never adds up over days.
 - **Gaps.** A row without its partner is `missing`, has to `wait` or is out (`skip`). You say which.
@@ -377,10 +382,7 @@ NULL has not mopped here yet.
 
 **Is this a joke?** The mutant is. The compiler is not.
 
-**Can't I just tell my agent to be careful?** You can. It will answer "You're absolutely right!" and
-join the table anyway.
-
-**Will my boss like it?** The numbers will get smaller. Choose a good day.
+**Don't my tests catch this?** They would. How many do you have?
 
 **Why is the command called `sin`?** You will type it all day, and `heresy` is exactly twice as long.
 
@@ -393,7 +395,7 @@ as one `select`, so it fits into a model.
 
 **Can I use it in production?** NULL also thought that the barrel was safe.
 
-**Who is the duck?** `DISTINCT`. Somebody put it in years ago, and nobody dares to take it out.
+**Why does the duck have three eyes?** Bad join.
 
 **Why do Snowflake and Databricks leak?** They are innocent, it is the SQL inside. Both names and logos
 are trademarks of their owners, who have nothing to do with this lake.

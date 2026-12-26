@@ -4,7 +4,7 @@
 """Everybody else who lives at the lake: the small pictures of the README.
 
     python3 docs/art/friends.py              all of them, into docs/assets
-    python3 docs/art/friends.py duck rats    only these
+    python3 docs/art/friends.py duck rat     only these
 """
 import sys
 from PIL import ImageDraw
@@ -28,6 +28,17 @@ def tube(p, points, r):
     return add([limb(p, a, b, r) for a, b in zip(points, points[1:])])
 
 
+def bend(points, n=6):
+    """A smooth way through the points."""
+    p = [np.array(q, float) for q in (points[0], *points, points[-1])]
+    return [tuple(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)) for a, b, c, d in zip(p, p[1:], p[2:], p[3:]) for t in np.arange(n) / n] + [points[-1]]
+
+
+def arm(p, points, a, b, n=6):
+    way = bend(points, n); r = np.linspace(a, b, len(way))
+    return add([limb(p, way[i], way[i + 1], r[i], r[i + 1]) for i in range(len(way) - 1)])
+
+
 def can(p, at, ax=0, ay=0, az=0, s=1):
     """A barrel without anybody's name on it: the can and its two hoops."""
     q = turned(p, at, ax=ax, ay=ay, az=az) / F(s)
@@ -37,28 +48,34 @@ def can(p, at, ax=0, ay=0, az=0, s=1):
 
 # --- the agent, the duck and the others -------------------------------------------------------------------------------
 
-def agent(p, horns=False):
+def pencil(p, c, to):
+    c, to = np.array(c, float), np.array(to, float) / np.linalg.norm(to); at = lambda k: tuple(c + to * k)
+    return {"can": limb(p, at(-.3), at(.24), .075), "pink/end": limb(p, at(-.4), at(-.34), .08), "bone": limb(p, at(.26), at(.42), .07, .035), "print": limb(p, at(.42), at(.5), .035, .012)}
+
+
+def agent(p):
     """Writes forty queries before lunch and is sure about every one of them."""
-    head = slab(p, (0, 2.62, 0), (.56, .4, .4), .14)
-    head = np.minimum(head, limb(p, (0, 1.9, 0), (0, 2.2, 0), .17))
-    body = slab(p, (0, 1.22, 0), (.56, .5, .36), .16)
-    legs = np.minimum(tube(p, [(-.36, .6, 0), (-.4, .15, .05)], .16), tube(p, [(.36, .6, 0), (.4, .15, .05)], .16))
-    shoes = np.minimum(egg(p, (-.44, .1, .16), (.27, .17, .38)), egg(p, (.44, .1, .16), (.27, .17, .38)))
-    arms = np.minimum(tube(p, [(-.8, 1.6, 0), (-1.1, 1.05, .4), (-.62, .92, 1.0)], .13), tube(p, [(.8, 1.6, 0), (1.1, 1.05, .4), (.62, .92, 1.0)], .13))
-    joints = add([ball(p, (s * .78, 1.6, 0), .2) for s in (-1, 1)] + [ball(p, (s * .6, .94, 1.0), .19) for s in (-1, 1)] + [limb(p, (s * .68, 2.62, 0), (s * .84, 2.62, 0), .17) for s in (-1, 1)])
-    sheets = add([slab(turned(p, (.05 * np.sin(i * 5.1), 1.12 + .085 * i, 1.0), ay=.28 * np.sin(i * 2.3)), (0, 0, 0), (.46, .012, .3), .018) for i in range(9)])
-    parts = {"steel": np.minimum(np.minimum(head, body), np.minimum(legs, arms)), "can/metal": np.minimum(joints, shoes), "mouth": slab(p, (0, 2.38, .5), (.34, .07, .06), .03),
-             "bone/teeth": np.minimum(sheets, teeth(p, [(x, 2.38, .6) for x in (-.27, -.09, .09, .27)], (.05, .045, .02)))}
-    parts |= gaze(p, [((-.25, 2.74, .5), .19), ((.25, 2.74, .5), .19)], (.0, -.12))
-    if horns:
-        parts["red/skin"] = np.minimum(*[melt(limb(p, (s * .4, 3.08, .1), (s * .66, 3.32, .1), .15, .11), limb(p, (s * .66, 3.32, .1), (s * .56, 3.66, .12), .11, .02), .06) for s in (-1, 1)])
-    else:
-        parts["red/ooze"] = ball(p, (.0, 3.62, 0), .12); parts["steel"] = np.minimum(parts["steel"], limb(p, (0, 3.1, 0), (0, 3.55, 0), .035))
-    return parts
+    skin = melt(egg(p, (.04, 2.4, -.05), (.98, .98, .86)), egg(p, (0, 1.5, .12), (.78, .6, .68)), .3)
+    for c, r in (((-.5, 3.05, .2), .3), ((.42, 3.2, .1), .34), ((.86, 2.6, .1), .24), ((-.85, 2.4, .2), .2), ((.1, 3.0, .7), .13), ((-.3, 2.75, .75), .1), ((.55, 2.65, .68), .12)): skin = melt(skin, ball(p, c, r), .14)
+    grin = np.minimum(limb(p, (-.42, 1.36, .68), (0, 1.24, .8), .13), limb(p, (0, 1.24, .8), (.42, 1.36, .68), .13)); skin = carve(skin, grin, .04)
+    ground = [arm(p, w, .2, .06) for w in ([(-.4, 1.0, .1), (-.95, .5, .3), (-1.4, .14, .4), (-1.8, .3, .4), (-1.66, .56, .4)], [(-.2, 1.0, .4), (-.45, .4, .8), (-.75, .12, 1.0), (-1.05, .2, 1.1), (-.98, .42, 1.05)],
+                                           [(.2, 1.0, .4), (.4, .4, .8), (.62, .12, 1.0), (.95, .18, 1.1), (.92, .42, 1.05)], [(.4, 1.0, .1), (.9, .5, .2), (1.4, .14, .2), (1.8, .26, .2), (1.72, .52, .2)])]
+    up = [arm(p, w, .19, .07) for w in ([(-.5, 1.4, .1), (-1.1, 1.2, .3), (-1.6, 1.5, .4), (-1.55, 1.95, .5)], [(-.6, 1.7, -.1), (-1.25, 1.95, -.2), (-1.65, 2.55, -.1), (-1.4, 3.0, 0)],
+                                       [(.6, 1.7, -.1), (1.25, 2.0, -.2), (1.65, 2.6, -.1), (1.4, 3.05, 0)], [(.5, 1.3, .2), (.95, 1.05, .55), (1.3, .95, .95), (1.2, .85, 1.02)])]
+    skin = melt(skin, melt(add(ground), add(up), .06), .14)
+    parts = {"violet/skin": skin, "mouth": egg(p, (0, 1.32, .58), (.5, .17, .16)), "bone/teeth": teeth(p, [(x, 1.37 - .1 * (1 - abs(x) / .4), .8 - abs(x) * .25) for x in (-.3, -.1, .1, .3)], (.07, .055, .02)),
+             "bone/paper": slab(turned(p, PAGE, az=-.08), (0, 0, 0), (.6, .52, .01), .03)}
+    for c, to in (((-1.5, 2.1, .56), (-.3, 1, .2)), ((-1.32, 3.12, .06), (.5, 1, .1)), ((1.32, 3.17, .06), (-.5, 1, .1))):
+        for k, d in pencil(p, c, to).items(): parts[k] = np.minimum(parts[k], d) if k in parts else d
+    a, b = gaze(p, [((-.36, 1.98, .7), .32)], (.35, -.3)), gaze(p, [((.36, 1.92, .74), .24)], (-.2, .45))
+    return parts | {k: np.minimum(a[k], b[k]) for k in a}
+
+
+PAGE = (1.46, 1.3, .9)
 
 
 def duck(p):
-    """DISTINCT. Somebody put it in years ago, and nobody dares to take it out."""
+    """It had two eyes before the join."""
     q = p / F(.8) * v(-1, 1, 1)
     body = melt(melt(egg(q, (0, .12, 0), (.62, .36, .42)), egg(q, (.5, .3, 0), (.26, .2, .16)), .14), ball(q, (-.34, .62, 0), .3), .1)
     parts = {"can": np.minimum(body, egg(q, (.12, .22, .34), (.32, .17, .14))), "wood": np.minimum(egg(q, (-.66, .6, 0), (.17, .05, .13)), egg(q, (-.63, .52, 0), (.13, .035, .1))),
@@ -79,33 +96,32 @@ def swims(p):
 SHEET = (1.34, .74, -.2)
 
 
-def rats(p):
-    """CROSS JOIN. There were ten, ten more came, and nobody wrote `on`."""
-    fur, pink, black = [], [], []
-    for (x, y, z), ay, s in (((-1.15, 0, .3), .5, 1), ((.05, 0, .75), -.25, 1.05), ((1.2, 0, .2), 2.7, 1), ((-.55, .44, -.1), 2.8, .95), ((.6, .45, -.1), .3, .95), ((.02, .88, -.2), .45, .95)):
-        q = turned(p, (x, y, z), ay=ay) / F(s)
-        body = melt(egg(q, (-.05, .28, 0), (.46, .29, .27)), egg(q, (.4, .34, 0), (.25, .19, .18)), .14)
-        body = melt(body, limb(q, (.5, .31, 0), (.74, .25, 0), .1, .045), .06)
-        for side in (-1, 1):
-            body = np.minimum(body, limb(q, (.2, .1, .14 * side), (.3, .02, .18 * side), .05))
-            pink.append(egg(q, (.3, .54, .15 * side), (.05, .13, .12)) * F(s)); black.append(ball(q, (.56, .4, .12 * side), .05) * F(s))
-        fur.append(body * F(s)); pink.append(np.minimum(ball(q, (.79, .25, 0), .05), tube(q, [(-.45, .14, 0), (-.75, .08, .08), (-1.0, .2, .05), (-1.12, .4, 0)], .035)) * F(s))
-    return {"fur": add(fur), "pink": add(pink), "pupil": add(black)}
-
-
-def dashboard(p):
-    """It goes up. Nobody asks why."""
-    q = turned(p, (0, 0, 0), ay=.22)
-    case = melt(slab(q, (0, 1.32, 0), (1.12, .8, .42), .14), slab(q, (0, 1.3, -.7), (.75, .55, .3), .2), .15)
-    case = carve(case, slab(q, (0, 1.4, .66), (.92, .56, .14), .05), .04)
-    foot = melt(slab(q, (0, .1, 0), (.62, .03, .42), .07), limb(q, (0, .1, 0), (0, .5, 0), .2), .15)
-    way = [(-.86, 1.02, .6), (-.55, 1.2, .6), (-.3, 1.06, .6), (.02, 1.5, .62), (.24, 1.38, .62), (1.02, 2.72, .62)]
-    line = np.minimum(tube(q, way, .075), tube(q, [(.68, 2.5, .62), (1.05, 2.78, .62), (1.12, 2.3, .62)], .085))
-    drops = add([limb(q, (x, y, .62), (x, y - long, .62), .05, .065) for x, y, long in ((.62, 2.0, .3), (.86, 2.4, .42), (.02, 1.45, .28), (-.55, 1.15, .2))])
-    glass = slab(q, (0, 1.4, .47), (.94, .58, .01), .05)
-    grid = (np.minimum(np.abs((q[..., 0] + F(5)) % F(.3) - F(.15)), np.abs((q[..., 1] + F(5)) % F(.3) - F(.15))) < .022)
-    return {"steel": np.minimum(case, foot), "screen": glass + F(.002) * grid, "cloth/grid": glass + F(.002) * ~grid, "slime/line": melt(line, drops, .06),
-            "can/metal": np.minimum(ball(q, (.78, .56, .54), .07), ball(q, (.98, .56, .54), .07))}
+def rat(p):
+    """It ate the `ON`."""
+    body = melt(egg(p, (0, .8, -.05), (.76, .84, .62)), egg(p, (0, 1.4, .02), (.5, .55, .44)), .3)
+    for s in (-1, 1):
+        body = melt(body, egg(p, (s * .5, .44, .2), (.36, .44, .44)), .12)
+    head = melt(egg(p, (0, 2.0, .2), (.52, .46, .48)), np.minimum(ball(p, (-.25, 1.84, .5), .2), ball(p, (.25, 1.84, .5), .2)), .15)
+    head = melt(head, limb(p, (0, 1.92, .5), (0, 1.8, 1.14), .27, .13), .14)
+    head = melt(head, egg(p, (0, 1.6, .72), (.19, .1, .26)), .06)
+    ears = np.minimum(egg(p, (-.56, 2.5, .02), (.4, .42, .1)), carve(egg(p, (.56, 2.46, .02), (.4, .42, .1)), ball(p, (.92, 2.66, .02), .17), .03))
+    head = melt(head, ears, .08)
+    pink = add([egg(p, (-.56, 2.48, .1), (.29, .31, .07)), carve(egg(p, (.56, 2.44, .1), (.29, .31, .07)), ball(p, (.92, 2.66, .02), .2), .03), egg(p, (0, 1.86, 1.25), (.12, .1, .1))])
+    arms, hands = [], []
+    for s in (-1, 1):
+        arms += [limb(p, (s * .48, 1.42, .2), (s * .72, 1.08, .55), .15, .12), limb(p, (s * .72, 1.08, .55), (s * .6, .86, .92), .12, .09)]
+        hands += [ball(p, (s * .6, .82, .98), .1)] + [limb(p, (s * .6, .82 + .07 * k, 1.0), (s * .43, .8 + .085 * k, 1.22), .045) for k in (-1, 0, 1)]
+        hands += [egg(p, (s * .44, .09, .62), (.2, .1, .4))] + [limb(p, (s * .44 + .1 * k, .08, .86), (s * .44 + .16 * k, .05, 1.1), .065, .05) for k in (-1, 0, 1)]
+    tail = arm(p, [(.2, .22, -.5), (.95, .1, -.35), (1.45, .14, .1), (1.42, .5, .35), (1.62, .95, .3), (1.42, 1.25, .3)], .13, .035)
+    tuft = add([limb(p, (.0 + .06 * k, 2.42, .2), (.0 + .17 * k, 2.72 - .05 * abs(k), .25), .06, .015) for k in (-1, 0, 1)])
+    parts = {"fur/hide": melt(np.minimum(body, add(arms)), head, .1), "belly": egg(p, (0, .86, .26), (.52, .64, .42)), "pink/skin": np.minimum(np.minimum(pink, add(hands)), tail), "fur": tuft,
+             "bone/teeth": teeth(p, [(-.06, 1.52, 1.06), (.065, 1.54, 1.06)], (.04, .12, .02)),
+             "bone/hair": add([limb(p, (s * .1, 1.8 + .02 * k, 1.12), (s * .82, 1.84 + .2 * k, .95), .02, .012) for s in (-1, 1) for k in (-1, 0, 1)])}
+    parts["slime"] = egg(p, (.3, -.03, .15), (1.5, .11, 1.0))
+    parts |= gaze(p, [((-.25, 2.12, .58), .22), ((.24, 2.1, .6), .15)], (-.1, -.05))
+    q = turned(p, (0, .94, 1.12), ax=-.12, az=.05); paper = slab(q, (0, 0, 0), (.5, .4, .01), .03)
+    parts["bone/paper"] = np.maximum(paper, -add([ball(q, c, r) for c, r in (((.52, .42, 0), .2), ((.27, .46, 0), .13), ((.56, .17, 0), .12), ((.1, .5, 0), .09))]))
+    return parts
 
 
 def source(p):
@@ -265,9 +281,9 @@ def save(name, im, view, write=None):
 
 
 PICTURES = {
-    "agent": (agent, 84, 96, (0, 1.86, 0), 4.05, .22), "agent-horns": (lambda p: agent(p, True), 84, 96, (0, 1.86, 0), 4.05, -.22),
-    "duck": (swims, 112, 96, (.02, 1.12, 0), 3.55, 0, ((1.36, .75, -.14), "SQL", 60, -6)), "rats": (rats, 112, 60, (.05, .72, 0), 2.2),
-    "dashboard": (dashboard, 88, 84, (.08, 1.42, 0), 3.2), "source": (source, 96, 92, (.15, 1.25, 0), 3.5), "floor": (floor, 84, 84, (-.05, 1.12, 0), 3.0, .28, ((-.06, .5, .85), "WET FLOOR", 33, 0)),
+    "agent": (agent, 122, 100, (.06, 1.7, 0), 3.86, 0, ((1.46, 1.3, .95), ".each", 48, -5)),
+    "duck": (swims, 112, 96, (.02, 1.12, 0), 3.55, 0, ((1.36, .75, -.14), "SQL", 60, -6)), "rat": (rat, 112, 100, (.28, 1.36, 0), 3.3, .28, ((-.42, .86, 1.1), "ON", 56, -1)),
+    "source": (source, 96, 92, (.15, 1.25, 0), 3.5), "floor": (floor, 84, 84, (-.05, 1.12, 0), 3.0, .28, ((-.06, .5, .85), "WET FLOOR", 33, 0)),
     "bucket": (bucket, 72, 104, (.2, 1.95, 0), 4.5),
     **{f"sins/{f.__name__}": (f, 56, 50, (0, 1.02, 0), 2.6) for f in (gluttony, lust, greed, sloth, wrath, envy, pride)},
 }

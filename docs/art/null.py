@@ -105,7 +105,7 @@ def lamp(at, thing):
         key = np.clip(n @ LAMP, 0, 1) * F(.62)
         under = np.clip(n @ UNDER * F(.8) + F(.2), 0, 1) * np.exp(-np.maximum(q[..., 1], 0) / F(1.9)) * F(.75)
         edge = (1 - np.clip(-(n * ray).sum(-1), 0, 1)) ** F(2.2) * np.clip(n @ MOON + F(.35), 0, 1) * F(1.1)
-        base = {"eye": .5, "teeth": .45, "mop": .2, "ooze": .45, "line": .25, "paper": .6, "pupil": 0, "mouth": -.35, "tongue": .55, "cloth": .1}.get(kind, F(.07))
+        base = {"eye": .5, "teeth": .45, "mop": .2, "ooze": .45, "paper": .6, "pupil": 0, "mouth": -.35, "tongue": .55, "cloth": .1}.get(kind, F(.07))
         glint = np.clip((n * unit(LAMP - ray)).sum(-1), 0, 1) ** F(26) * {"skin": .45, "eye": .3, "pupil": 1.4, "ooze": .7, "metal": .8}.get(kind, F(.08))
         return (base + key + under) * shade + edge + glint
     return light
