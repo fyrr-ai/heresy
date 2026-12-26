@@ -75,7 +75,7 @@ def snap(ms, cursor=False):
     if face:
         name, words, up = face; f = faces[name]; y = H - round(f.height * up); im.paste(f, (W - f.width, y), f)
         if words and up == 1:
-            d = ImageDraw.Draw(im); w = COMIC.getlength(words); x1, y1 = W - f.width - 6, H - 250; x0 = x1 - w - 56
+            d = ImageDraw.Draw(im); w = COMIC.getlength(words); x1, y1 = W - f.width + 74, H - 250; x0 = x1 - w - 56
             d.rounded_rectangle((x0, y1, x1, y1 + 104), 26, fill=WHITE); d.polygon([(x1 - 8, y1 + 34), (x1 - 8, y1 + 76), (x1 + 58, y1 + 82)], fill=WHITE)
             d.text(((x0 + x1) / 2, y1 + 53), words, (0, 0, 0), COMIC, anchor="mm")
     frames.append(im); times.append(ms)

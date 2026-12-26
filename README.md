@@ -135,7 +135,7 @@ SQL commits every one of them without a word. Heresy refuses every one of them a
 
 NULL is rude but helpful. Every refusal says where, why and how to fix it:
 
-<!-- run: cd examples/sins && sin check gluttony.each -->
+<!-- run 1: cd examples/sins && sin check gluttony.each -->
 ```text
 error[repeated]: this contains a value of `order`, and one `order` has many `barrel`
   gluttony.each:7:25
@@ -159,6 +159,32 @@ things through the whole program, the way other compilers follow types:
   A number that waits never appears without saying so.
 
 `sin describe *.each` prints what it knows: every name with its type, its unit and how it adds up.
+`sin contract mart.daily *.each` prints what one table means and what it is made of.
+
+## Do not trust the source either
+
+Every line of a `source` is a promise, and one key that comes twice ruins the best program. `sin
+deploy` prints a script that first asks the sources whether they keep their promises, then builds
+every table aside, and only then puts them in place:
+
+```sh
+sin deploy *.each | duckdb -bail slime.duckdb > /dev/null
+```
+
+Now let a source lie. Customer 1 is suddenly there twice:
+
+```sh
+duckdb slime.duckdb "insert into raw.customers values (1, 'DE')"
+sin deploy *.each | duckdb -bail slime.duckdb > /dev/null
+```
+
+<!-- run 1: cd examples/slime && duckdb slime.duckdb < data.sql && sin deploy *.each | duckdb -bail slime.duckdb > /dev/null && duckdb slime.duckdb "insert into raw.customers values (1, 'DE')" && sin deploy *.each | duckdb -bail slime.duckdb > /dev/null -->
+```text
+Invalid Input Error: raw.customers has several rows for one customer
+```
+
+The script stopped, and everybody still reads the old `mart.daily`. Without the question DE would
+have made 190 € on October 30 instead of 90 €.
 
 ## Change it without fear
 
@@ -187,8 +213,9 @@ for example
 
 One order is enough to see what broke. The proof comes from [Z3](https://github.com/Z3Prover/z3), the
 example from thousands of tiny databases that `sin` makes up and runs in your local `duckdb`. If
-neither decides it, you read `tried and not proven`. For a pull request, `sin review` prints the
-sentences that changed and what they do.
+neither decides it, you read `tried and not proven`. The command ends with 0 if a machine may say yes
+and with 2 if a person has to look, so it fits into CI. `sin review` prints the same for a pull
+request: the sentences that changed and what they do.
 
 ## Let your agent sin
 
@@ -294,12 +321,11 @@ example 'an order without a rate waits' {
 ## What it cannot do
 
 - **It is an experiment.** The language will change, and your files will have to follow. Pin a commit.
-- **It only prints SQL.** No schedule, no incremental loads, no lineage website. Run the output with
-  what you have: cron, dbt, Dagster, a very patient intern.
+- **It has no engine.** It prints scripts, and you run them with what you have: cron, dbt, Dagster, a
+  very patient intern. Tables are built whole, there are no incremental loads.
 - **It speaks two dialects.** DuckDB and ClickHouse. Postgres, Snowflake, BigQuery and Databricks do
   not work yet.
-- **It believes your promises.** If you say that `order_id` is a key and it is not, the number is
-  wrong. The compiler never sees your data.
+- **It trusts you where it has to.** `sin check --trust` lists what no row could ever refute.
 - **It does not know your business.** Call cancelled orders revenue, and it adds them up in perfect
   euros.
 - **It does not know all of SQL.** What it cannot say goes in as plain SQL with a promised shape:

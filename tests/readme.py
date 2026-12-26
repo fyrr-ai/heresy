@@ -17,7 +17,7 @@ wrong = []
 def run(command, room, code=0):
     r = subprocess.run(["bash", "-c", command], cwd=room, env=ENV, capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if r.returncode != code: wrong.append(f"`{command}` ended with {r.returncode}\n{r.stdout}{r.stderr}")
-    return (r.stdout + r.stderr).rstrip("\n")
+    return "\n".join(l for l in (r.stdout + r.stderr).rstrip("\n").split("\n") if not l.startswith("hint: -agent"))      # duckdb talks to agents
 
 
 def expect(what, shown, real):
@@ -33,20 +33,22 @@ def rows(text, mark):
 
 
 def main():
-    room = pathlib.Path(tempfile.mkdtemp()); shutil.copytree(ROOT / "examples", room / "examples")
-    text = README.read_text()
+    text, rooms = README.read_text(), []
+
+    def fresh():
+        rooms.append(pathlib.Path(tempfile.mkdtemp())); shutil.copytree(ROOT / "examples", rooms[-1] / "examples"); return rooms[-1]
 
     def block(m):
         kind, what, fence, shown = m.groups()
-        real = (ROOT / what).read_text().rstrip("\n") if kind == "file" else run(what, room, 1 if "sin check" in what else 0)
+        real = (ROOT / what).read_text().rstrip("\n") if kind == "file" else run(what, fresh(), int(kind[3:] or 0))
         if "--write" not in sys.argv: expect(what, shown, real)
         return f"<!-- {kind}: {what} -->\n```{fence}\n{real}\n```"
-    text = re.sub(r"<!-- (file|run): (.*?) -->\n```(\w+)\n(.*?)\n```", block, text, flags=re.S)
+    text = re.sub(r"<!-- (file|run(?: \d)?): (.*?) -->\n```(\w+)\n(.*?)\n```", block, text, flags=re.S)
     if "--write" in sys.argv: README.write_text(text)
 
     # the result of the quick start
-    slime = room / "examples/slime"
-    expect("sin check *.each", "fine: 5 kinds of rows, 4 numbers, 2 outputs", run("sin check *.each", slime))
+    room = fresh(); slime = room / "examples/slime"; run("duckdb slime.duckdb < data.sql", slime)
+    expect("sin check *.each", "fine: 5 kinds of rows, 4 numbers, 2 outputs", run("sin check *.each", slime).split("\n")[0])
     real = list(csv.reader(run("sin sql *.each | duckdb -csv slime.duckdb", slime).split("\n")[1:5]))
     day = lambda d: str(datetime.datetime.strptime(f"2026 {d}", "%Y %b&nbsp;%d").date())
     expect("mart.daily", sorted([day(r[0]), r[1]] + [float(x) for x in r[2:6]] for r in rows(text, "<!-- mart.daily -->")), sorted(r[:2] + [float(x) for x in r[2:]] for r in real))
@@ -54,6 +56,12 @@ def main():
     if "Both files have {} lines, and {} lines of SQL come out".format(*lines) not in text: wrong.append("{} lines go in and {} come out".format(*lines))
 
     run("sin check tour/tour.each", room / "examples"); expect("sin test tour.each", "1 examples hold", run("sin test tour/tour.each", room / "examples"))
+
+    # a source that lies
+    deploy, daily = "sin deploy *.each | duckdb -bail slime.duckdb > /dev/null", "duckdb -csv slime.duckdb 'from mart.daily order by all'"
+    run(deploy, slime); before = run(daily, slime); run("duckdb slime.duckdb \"insert into raw.customers values (1, 'DE')\"", slime); run(deploy, slime, 1)
+    expect("mart.daily after a source has lied", before, run(daily, slime))
+    expect("without the question", True, "2026-10-30,DE,2,190.000000,0,450" in run("sin sql *.each | duckdb -csv slime.duckdb", slime))
 
     # the sins
     sins = rows(text, "<!-- sins -->"); expect("sins", 7, len(sins))
@@ -65,13 +73,13 @@ def main():
 
     # the changes
     old = (slime / "slime.each").read_text(); shutil.copytree(slime, room / "before")
-    def same(*changes):
+    def same(code, *changes):
         new = old
         for a, b in changes: assert new.count(a) == 1, a; new = new.replace(a, b)
-        (slime / "slime.each").write_text(new); return run("sin same ../../before/*.each to *.each", slime)
-    answers = [same(("measure revenue = sum(eur)", "measure revenue = sum(eur) where not (status = 'cancelled')")),
-               same(("('paid', 'shipped')", "('shipped', 'paid')"), ("  eur     = amount * rate.eur_per_unit", "  _rate   = rate.eur_per_unit\n  eur     = amount * _rate")),
-               same(("customer or missing", "customer or skip"))]
+        (slime / "slime.each").write_text(new); return run("sin same ../../before/*.each to *.each", slime, code)
+    answers = [same(0, ("measure revenue = sum(eur)", "measure revenue = sum(eur) where not (status = 'cancelled')")),
+               same(0, ("('paid', 'shipped')", "('shipped', 'paid')"), ("  eur     = amount * rate.eur_per_unit", "  _rate   = rate.eur_per_unit\n  eur     = amount * _rate")),
+               same(2, ("customer or missing", "customer or skip"))]
     for (change, says), real in zip(rows(text, "<!-- same -->"), answers):
         if says.split(",")[0] not in real or ("proven" in says) != ("proven" in real): wrong.append(f"{change}: {says}\n--- real\n{real}")
     if f"```text\n{answers[2]}\n```" not in text: wrong.append(f"`sin same` says\n{answers[2]}")
@@ -82,7 +90,7 @@ def main():
         link = link[0] or link[1]
         if not (link.startswith("http") or link[1:] in heads if link[0] in "#h" else (ROOT / link).exists()): wrong.append(f"{link} leads nowhere")
 
-    shutil.rmtree(room)
+    for r in rooms: shutil.rmtree(r)
     print("\n\n".join(wrong) or "the README tells the truth"); sys.exit(bool(wrong))
 
 
