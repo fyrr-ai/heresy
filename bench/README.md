@@ -53,15 +53,30 @@ Two AI judges read every case without seeing each other's answers: what would ha
 Heresy? They could only answer `A`, "it cannot happen, or it is stopped without anybody having thought of it",
 after they had shown it with a program that runs.
 
+<!-- judges -->
 | Caught | Both judges agree | At least one |
 | --- | ---: | ---: |
 | By Heresy, without a test | 23 | 42 |
 | By dbt, if the project had every usual test | 22 | 35 |
-| By the tests that the projects had | 15 | |
 
-So on real mistakes Heresy finds about as much as a dbt project with a full set of tests. The difference is that
-nobody has to write them. Most of the rest are business rules, for example whether an app store fee belongs to
-revenue. No compiler can know that.
+A dbt test has to be there, and often it was not. Of these 35 mistakes, the tests in the project would have caught 15.
+For 18 nobody had written the test. For 2 we cannot tell, because their test tolerates a few wrong rows.
+
+Why is Heresy not far ahead of a project that has all the tests? Here is every mistake once, in the first row where at
+least one judge puts it:
+
+<!-- why -->
+| | Of 100 |
+| --- | ---: |
+| Heresy catches it, and so does a usual dbt test: mostly duplicates | 28 |
+| Only Heresy catches it, for example when rows arrive late | 14 |
+| Only a usual dbt test catches it: an empty column, a second key, a wrong code | 7 |
+| It is a business rule, for example whether an app store fee belongs to revenue | 30 |
+| Heresy cannot express that part, it stays SQL | 9 |
+| Heresy would catch it if somebody wrote one more sentence | 12 |
+
+Among the 100 there is no mix of currencies, no average of averages and no summed stock level. We cannot tell whether
+these are rare or whether nobody notices them.
 
 The other answers in the file: `B` one more sentence in the program would stop it, `C` only a second source would
 show it, `D` a business rule, `E` it is about running the program, `N` the language cannot express it.

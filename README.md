@@ -17,7 +17,8 @@ Heresy is an experimental language that compiles to SQL. It is to SQL what TypeS
 the compiler finds the mistakes before the query runs.
 
 Agents write the SQL now and nobody reads it any more, so the compiler has to. We put 20 mistakes into
-the same small project: SQL caught none of them, dbt 6 and Heresy [18](#who-notices).
+the same small project. SQL caught none of them, dbt caught 6 with 43 tests, and Heresy caught
+[18](#who-notices) without a test.
 
 ![A terminal. SQL says that an order of 100 euros was 400. The same mistake in Heresy is refused with the reason and three ways to fix it, and a green mutant says NOPE. Then the right program prints a table where one order waits for its exchange rate. At the end a change is proven to keep every number the same, and the mutant puts on glasses and says Q.E.D.](docs/assets/demo.gif)
 
@@ -53,18 +54,20 @@ dbt runs the same SQL with all of its built-in tests. Of the 18 that Heresy caug
 5 stopped the deploy script before it touched a table. Two got through everywhere: the source switched from
 euros to cents, and orders were counted on the wrong day. [All 20 mistakes](bench/README.md)
 
-We picked these mistakes ourselves. On 100 real bug fixes from public projects the gap is smaller: the
-tests in those projects would have caught 15, a full set of the usual dbt tests 22 to 35, Heresy 23 to 42.
+We picked these mistakes ourselves, and we wrote all the tests. In real projects people forget to write them.
+We looked at 100 bug fixes from public projects: the usual dbt tests would have caught 22 to 35 of the
+mistakes, but the right test was there only 15 times. Heresy would have caught 23 to 42 without a test.
 [How we counted](bench/README.md#100-real-bug-fixes)
 
-An agent tries, reads the error and tries again, so every wait counts many times. We changed one line in a
-project of 900 models:
+A dbt test checks data, not code. It needs a real database where the model is already built, and it fails
+only when the mistake shows in the data. `sin check` reads the files and needs no database. An agent tries,
+reads the error and tries again, so every wait counts many times. We changed one line in a project of 900
+models:
 
 ![Bars for the time until the answer is there. Heresy with sin check takes 0.07 seconds, and a purple octopus is wide awake. dbt 2.0 with dbt build --select takes 2.7 seconds, and the octopus is asleep. dbt 1.12 takes 4.7 seconds, and it snores.](docs/assets/speed.png)
 
-`sin check` reads the whole project and runs nothing. dbt has to build the changed model and everything that
-depends on it before a test can fail. Building all 900 takes 3.6 s with Heresy, 15 s with dbt 2.0 and 82 s
-with dbt 1.12. [How we measured](bench/README.md#speed)
+Building all 900 takes 3.6 s with Heresy, 15 s with dbt 2.0 and 82 s with dbt 1.12.
+[How we measured](bench/README.md#speed)
 
 ## Meet NULL
 
@@ -401,7 +404,8 @@ NULL has not mopped here yet.
 
 **Is this a joke?** The mutant is. The compiler is not.
 
-**Don't my tests catch this?** They would. How many do you have?
+**Don't my tests catch this?** Some of it, once the data are in a database and somebody has written the tests.
+How many do you have?
 
 **Why is the command called `sin`?** You will type it all day, and `heresy` is exactly twice as long.
 

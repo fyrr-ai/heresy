@@ -87,17 +87,23 @@ def main():
     # who notices: the claims are what bench/ says, and SQL and Heresy are asked again
     bench = ROOT / "bench"; page = (bench / "README.md").read_text(); marks = json.loads((bench / "results.json").read_text())["mistakes"]
     caught = {t: sum(bool(m[t]) for m in marks) for t in ("SQL", "dbt", "Heresy")}; early = sum((m["Heresy"] or "").startswith("compiler") for m in marks)
-    for says in (f"We put {len(marks)} mistakes into the same small project: SQL caught none of them, dbt {caught['dbt']} and Heresy [{caught['Heresy']}]", f"Of the {caught['Heresy']} that Heresy caught, {early} did not compile and {caught['Heresy'] - early} stopped"):
+    tests = [t for f in (bench / "shop/dbt/models").rglob("*.yml") for t in re.findall(r"\b(?:unique|not_null|accepted_values|relationships)\b", re.sub(r"#.*", "", f.read_text()))]
+    for says in (f"We put {len(marks)} mistakes into the same small project. SQL caught none of them, dbt caught {caught['dbt']} with {len(tests)} tests, and Heresy caught [{caught['Heresy']}](#who-notices) without a test", f"Of the {caught['Heresy']} that Heresy caught, {early} did not compile and {caught['Heresy'] - early} stopped"):
         if caught["SQL"] or says not in " ".join(text.split()): wrong.append(f"bench/results.json does not say: {says}")
-    expect("bench/README.md", [[m["what"]] + [bool(m[t]) for t in caught] for m in marks], [[r[0]] + ["got away" not in c for c in r[1:]] for r in rows(page, "<!-- mistakes -->")])
+    expect("bench/README.md", [[r[0]] + ["got away" not in c for c in r[1:]] for r in rows(page, "<!-- mistakes -->")], [[m["what"]] + [bool(m[t]) for t in caught] for m in marks])
     run("python3 bench/run.py --check SQL Heresy > /dev/null", ROOT)
     speed = json.loads((bench / "results.json").read_text())["speed"]; short = lambda s: f"{s:.2g}"
-    expect("the speed in bench/README.md", [[t, short(s["one line"]), short(s["all"])] for t, s in speed.items()], rows(page, "<!-- speed -->"))
+    expect("the speed in bench/README.md", rows(page, "<!-- speed -->"), [[t, short(s["one line"]), short(s["all"])] for t, s in speed.items()])
     says = "takes {} s with Heresy, {} s with dbt 2.0 and {} s with dbt 1.12".format(*(short(s["all"]) for s in speed.values()))
     if says not in " ".join(text.split()): wrong.append(f"bench/results.json says: {says}")
-    real = list(csv.DictReader(open(bench / "real.csv"))); both = lambda *k, v: (sum(all(r[c] == v for c in k) for r in real), sum(any(r[c] == v for c in k) for r in real))
-    says = "would have caught {}, a full set of the usual dbt tests {} to {}, Heresy {} to {}".format(both("tests there", v="yes")[0], *both("dbt 1", "dbt 2", v="yes"), *both("heresy 1", "heresy 2", v="A"))
-    if says not in " ".join(text.split()): wrong.append(f"bench/real.csv says: {says}")
+    real = list(csv.DictReader(open(bench / "real.csv"))); judges = lambda r, tool: (r[f"{tool} 1"], r[f"{tool} 2"]); usual = [r for r in real if "yes" in judges(r, "dbt")]
+    ours, dbt = ([sum(judges(r, tool).count(v) >= n for r in real) for n in (2, 1)] for tool, v in (("heresy", "A"), ("dbt", "yes"))); there = {v: sum(r["tests there"] == v for r in usual) for v in ("yes", "no", "unknown")}
+    def place(r): h, d = judges(r, "heresy"), r in usual; return [("A" in h and d), "A" in h, d, "D" in h, "N" in h, True].index(True)
+    expect("the judges in bench/README.md", [r[1:] for r in rows(page, "<!-- judges -->")], [[str(n) for n in pair] for pair in (ours, dbt)])
+    expect("the reasons in bench/README.md", [r[1] for r in rows(page, "<!-- why -->")], [str(sum(place(r) == k for r in real)) for k in range(6)])
+    for what, says in ((text, f"would have caught {dbt[0]} to {dbt[1]} of the mistakes, but the right test was there only {there['yes']} times. Heresy would have caught {ours[0]} to {ours[1]} without a test"),
+                       (page, f"Of these {dbt[1]} mistakes, the tests in the project would have caught {there['yes']}. For {there['no']} nobody had written the test. For {there['unknown']} we cannot tell")):
+        if len(real) != 100 or says not in " ".join(what.split()): wrong.append(f"bench/real.csv says: {says}")
 
     # no link goes nowhere
     heads = {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.*)$", re.sub(r"```.*?```", "", text, flags=re.S), re.M)}
