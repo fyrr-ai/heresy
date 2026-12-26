@@ -43,7 +43,37 @@ STUCK = """
 -##-####-####
 ..--.--..---.
 """.strip().split("\n")                                           # it does not
-PAINT = {"pink": {"+": (255, 196, 222), "#": R2, "-": R1}, "slime": {"+": L, "#": G, "-": D2}}
+AWAKE = """
+....#####....
+..+#######-..
+.+#########-.
+.#ooo#ooo##-.
+.#okk#okk##-.
+.#ooo#ooo##-.
+.##########-.
+.##wkwkw###-.
+..#########..
+.##-##-##-##.
+.#-.#-.#-.##.
+##..#..#...#.
+.#..##.##..#.
+""".strip().split("\n")                                           # your agent
+ASLEEP = """
+.............
+....#####....
+..+#######-..
+.+#########-.
+.##########-.
+.#kkk#kkk##-.
+.##########-.
+.####kk####-.
+..#########..
+.##-##-##-##.
+.#-.#-.#-.##.
+##..#..#...#.
+.#..##.##..#.
+""".strip().split("\n")                                           # your agent, a build later
+PAINT = {"pink": {"+": (255, 196, 222), "#": R2, "-": R1}, "slime": {"+": L, "#": G, "-": D2}, "violet": {"+": (222, 186, 255), "#": V3, "-": V2}}
 
 
 class Chart:
@@ -61,18 +91,13 @@ class Chart:
             for i, c in enumerate(line):
                 if c in ink: self.ink[y + j, x + i] = ink[c]
 
-    def bar(self, y, length, ramp, h=11, start=LEFT, drips=(), faint=False):
-        """A tube of slime. It ends exactly where the number says."""
+    def bar(self, y, length, ramp, h=11):
+        """A tube that ends exactly where the number says."""
+        end = min(h / 2, length)
         for i in range(round(length)):
             for j in range(h):
-                e = max(0, i - (length - h / 2)) / (h / 2) if start == LEFT or not faint else 0; r = np.hypot(e, (j - h / 2 + .5) / (h / 2))
-                if r > 1.02: continue
-                light = .34 + .62 * np.sqrt(max(0, 1 - ((j - h * .34) / (h * .72)) ** 2)) - .12 * (j > h * .7)
-                self.tone(start + i, y + j, ramp, light * (.5 if faint else 1) + (.25 if j == 2 and 2 < i < length - h / 2 and not faint else 0))
-        for at, low in drips:
-            for j in range(low):
-                for i in range(-1, 2 if j < low - 3 else 2):
-                    if at + 2 < length: self.tone(start + at + i, y + h + j, ramp, .75 - .3 * abs(i) + .1 * (j > low - 4))
+                x, z = max(0, i + .5 - (length - end)) / end, (j - h / 2 + .5) / (h / 2)
+                if np.hypot(x, z) <= 1.04: self.tone(LEFT + i, y + j, ramp, (.98 if j == 2 else .74 - .5 * max(0, (j - 3) / h)) - .3 * (j in (0, h - 1)))
 
     def write(self, x, y, text, size, ink=WHITE, anchor="ls", name="VT323"): self.words.append((x, y, text, size, ink, anchor, name))
 
@@ -83,7 +108,7 @@ class Chart:
 
 
 def row(c, y, name, note):
-    c.write(6, y + 6.5, name, 72); c.write(6, y + 15.5, note, 42, MUTED)
+    c.write(6, y + 6.5, name, 72); c.write(6, y + 16, note, 42, MUTED)
 
 
 def caught():
@@ -99,5 +124,19 @@ def caught():
     c.save("caught")
 
 
+def speed():
+    """How long an agent waits after one changed line."""
+    took = {tool: s["one line"] for tool, s in RESULTS["speed"].items()}; c = Chart(107); full = max(took.values()); long = 244
+    for i, (tool, s) in enumerate(sorted(took.items(), key=lambda x: x[1])):
+        y = 6 + i * 28; mine = tool == "Heresy"; row(c, y, ".".join(tool.split(".")[:2]), "sin check" if mine else "dbt build --select")
+        length = s / full * long; c.bar(y + 3, length, "slime" if mine else "steel"); x = LEFT + round(length) + 3
+        c.blob(x, y + 1, AWAKE if mine else ASLEEP, "violet")
+        for k in range(0 if mine else 1 + (s == full)): c.write(x + 13 + 5 * k, y + 5 - 3 * k, "z", 36 + 14 * k, MUTED)
+        c.write(x + 28 - 11 * mine, y + 13.5, f"{s:.2f} s" if s < 1 else f"{s:.1f} s", 72)
+        c.ink[y + 20, 6:414] = LINE
+    c.write(LEFT, 99.5, "one line changed, 900 models: how long until you know?", 42, MUTED)
+    c.save("speed")
+
+
 if __name__ == "__main__":
-    caught()
+    caught(); speed()

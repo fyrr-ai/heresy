@@ -91,6 +91,10 @@ def main():
         if caught["SQL"] or says not in " ".join(text.split()): wrong.append(f"bench/results.json does not say: {says}")
     expect("bench/README.md", [[m["what"]] + [bool(m[t]) for t in caught] for m in marks], [[r[0]] + ["got away" not in c for c in r[1:]] for r in rows(page, "<!-- mistakes -->")])
     run("python3 bench/run.py --check SQL Heresy > /dev/null", ROOT)
+    speed = json.loads((bench / "results.json").read_text())["speed"]; short = lambda s: f"{s:.2g}"
+    expect("the speed in bench/README.md", [[t, short(s["one line"]), short(s["all"])] for t, s in speed.items()], rows(page, "<!-- speed -->"))
+    says = "takes {} s with Heresy, {} s with dbt 2.0 and {} s with dbt 1.12".format(*(short(s["all"]) for s in speed.values()))
+    if says not in " ".join(text.split()): wrong.append(f"bench/results.json says: {says}")
     real = list(csv.DictReader(open(bench / "real.csv"))); both = lambda *k, v: (sum(all(r[c] == v for c in k) for r in real), sum(any(r[c] == v for c in k) for r in real))
     says = "would have caught {}, a full set of the usual dbt tests {} to {}, Heresy {} to {}".format(both("tests there", v="yes")[0], *both("dbt 1", "dbt 2", v="yes"), *both("heresy 1", "heresy 2", v="A"))
     if says not in " ".join(text.split()): wrong.append(f"bench/real.csv says: {says}")

@@ -45,8 +45,9 @@ Tests written by hand would catch more, on both sides. There are none here.
 ## 100 real bug fixes
 
 We picked the 20 mistakes ourselves, and we know our language. So we also took 100 bug fixes that we did not
-pick: [real.csv](real.csv), drawn at random from 2,316 commits of the last three years in 13 public dbt and SQL
-projects, at most 12 per project. Each of them repaired a number that people had already seen.
+pick, they are in [real.csv](real.csv). There are 2,316 commits of the last three years in 15 public dbt and SQL
+projects whose message sounds like a bug fix. An AI that did not know what the list was for read them in random
+order and kept the first 100 that repaired a number which people had already seen, at most 12 per project.
 
 Two AI judges read every case without seeing each other's answers: what would have happened to this mistake in
 Heresy? They could only answer `A`, "it cannot happen, or it is stopped without anybody having thought of it",
@@ -64,3 +65,27 @@ revenue. No compiler can know that.
 
 The other answers in the file: `B` one more sentence in the program would stop it, `C` only a second source would
 show it, `D` a business rule, `E` it is about running the program, `N` the language cannot express it.
+
+## Speed
+
+```sh
+python3 bench/speed.py      # a few minutes; run it again for every version of dbt on the path
+```
+
+100 branches of the same shop: 900 models and 4,300 tests in dbt, 300 tables in Heresy. All of them read the same
+small source tables. So the database has almost nothing to do, and what is measured is the tool. Seconds, the
+median of three runs, on a laptop with an Intel i9-12900H, four threads for dbt:
+
+<!-- speed -->
+| | One line changed | Everything |
+| --- | ---: | ---: |
+| Heresy | 0.07 | 3.6 |
+| dbt 2.0.20 | 2.7 | 15 |
+| dbt 1.12.8 | 4.7 | 82 |
+
+- One line changed is `sin check *.each` for Heresy and `dbt build --select int_orders_50+` for dbt: the changed model,
+  the 2 that depend on it and their 14 tests.
+- Everything is `sin deploy *.each | duckdb` and `dbt build`.
+- `sin check` needs no data and finds 13 of the 20 mistakes above. The other 5 are found by the deploy script, so for
+  them the second column counts.
+- With large tables both builds take longer. The check does not.

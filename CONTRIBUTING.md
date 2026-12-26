@@ -28,6 +28,6 @@ python3 tests/readme.py        # runs everything that the README shows and compa
 ```
 
 `python3 tests/readme.py --write` puts new outputs into the README. The pictures are made by code
-too: `uv run docs/art/banner.py`, `uv run docs/art/friends.py` and `uv run docs/art/demo.py`.
+too: `uv run docs/art/banner.py`, `friends.py`, `charts.py` and `demo.py`.
 
 For a larger change, open an issue first. The language is young and may be about to bite the same spot.

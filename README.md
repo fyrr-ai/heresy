@@ -57,6 +57,15 @@ We picked these mistakes ourselves. On 100 real bug fixes from public projects t
 tests in those projects would have caught 15, a full set of the usual dbt tests 22 to 35, Heresy 23 to 42.
 [How we counted](bench/README.md#100-real-bug-fixes)
 
+An agent tries, reads the error and tries again, so every wait counts many times. We changed one line in a
+project of 900 models:
+
+![Bars for the time until the answer is there. Heresy with sin check takes 0.07 seconds, and a purple octopus is wide awake. dbt 2.0 with dbt build --select takes 2.7 seconds, and the octopus is asleep. dbt 1.12 takes 4.7 seconds, and it snores.](docs/assets/speed.png)
+
+`sin check` reads the whole project and runs nothing. dbt has to build the changed model and everything that
+depends on it before a test can fail. Building all 900 takes 3.6 s with Heresy, 15 s with dbt 2.0 and 82 s
+with dbt 1.12. [How we measured](bench/README.md#speed)
+
 ## Meet NULL
 
 <img align="right" width="170" src="docs/assets/null.png" alt="NULL, a lumpy green mutant with one big and one small eye, gives a thumbs up.">

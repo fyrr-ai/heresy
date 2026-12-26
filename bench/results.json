@@ -140,5 +140,19 @@
    "dbt": null,
    "Heresy": null
   }
- ]
+ ],
+ "speed": {
+  "Heresy": {
+   "all": 3.58,
+   "one line": 0.07
+  },
+  "dbt 2.0.20": {
+   "all": 14.83,
+   "one line": 2.67
+  },
+  "dbt 1.12.8": {
+   "all": 82.25,
+   "one line": 4.73
+  }
+ }
 }
