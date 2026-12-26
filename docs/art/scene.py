@@ -31,7 +31,9 @@ W0, W1, W2 = (54, 62, 66), (160, 176, 172), (250, 255, 248)
 R1, R2 = (150, 0, 70), (255, 46, 136)
 RAMPS = {
     "skin": [K, D1, D2, G, L], "slime": [D1, D2, G, L], "cloth": [K, V1, V2, V3], "can": [K, Y1, Y2, Y3], "bone": [K, W0, W1, W2],
-    "wood": [K, Y1, (178, 112, 20), Y2], "eye": [W0, W1, W2, W2], "pupil": [K, K, K, W2], "mouth": [K, (60, 0, 34), R1, R2], "print": [K, K, K, (70, 70, 60)],
+    "wood": [K, Y1, (178, 112, 20), Y2], "eye": [W0, W1, W2, W2], "pupil": [K, K, K, W2], "mouth": [K, (60, 0, 34), R1, R2], "print": [K, K, K, (70, 70, 60)], "dark": [K, K], "label": [W0, W1, W2, W2],
+    "orange": [K, (128, 48, 0), (255, 138, 22), (255, 222, 160)], "pink": [K, R1, R2, (255, 196, 222)], "red": [K, (120, 14, 8), (255, 54, 33), (255, 170, 140)], "blue": [K, (8, 70, 104), (41, 181, 232), (178, 236, 255)],
+    "violet": [K, V2, V3, (222, 186, 255)], "steel": [K, (44, 52, 64), (124, 140, 154), (230, 240, 244)], "fur": [K, (58, 48, 66), (134, 118, 140), (216, 206, 220)], "rust": [K, (78, 32, 10), (168, 84, 28), (236, 164, 84)], "screen": [K, (10, 12, 26), (18, 20, 44), V1],
 }
 BAYER = np.array([[0, 32, 8, 40, 2, 34, 10, 42], [48, 16, 56, 24, 50, 18, 58, 26], [12, 44, 4, 36, 14, 46, 6, 38], [60, 28, 52, 20, 62, 30, 54, 22],
                   [3, 35, 11, 43, 1, 33, 9, 41], [51, 19, 59, 27, 49, 17, 57, 25], [15, 47, 7, 39, 13, 45, 5, 37], [63, 31, 55, 23, 61, 29, 53, 21]], F) / 64 + F(1 / 128)
@@ -154,3 +156,10 @@ class Picture:
             light[gy[m], gx[m]] = lamp(p[m], n[m], name, rays[idx][m]); mask[gy[m], gx[m]] = True
             self.paint(mask, name.split("/")[0], light)
         self.depth[gy[front], gx[front]] = t[idx][front]
+
+    def cut(self):
+        """What was marched, without the rest, on a black edge of one cell."""
+        h, w = self.depth.shape
+        on = np.pad(self.depth < 1e8, 1); wide = np.max([on[1 + y:h + 1 + y, 1 + x:w + 1 + x] for y in (-1, 0, 1) for x in (-1, 0, 1)], 0)
+        a = np.zeros((h, w, 4), np.uint8); a[..., :3] = self.ink * on[1:-1, 1:-1, None]; a[..., 3] = wide * 255
+        return Image.fromarray(a).resize((w * 4, h * 4), Image.NEAREST)

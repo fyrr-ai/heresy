@@ -5,9 +5,10 @@
 from PIL import ImageDraw, ImageFilter
 from scene import *
 from null import null, lamp
+from friends import duck
 
 W, H, S = 640, 260, 4                                             # cells, and pixels per cell
-BARRELS = [((1.95, .46, 1.3), .1, .12, -.32), ((.5, .36, 3.0), .3, -.2, .46)]      # where, and how it is turned
+BARRELS = [((2.0, .5, 1.2), .1, .1, -.25, "red", "databricks", .13), ((.54, .38, 3.0), .22, -.16, .22, "blue", "snowflake", .29)]      # where, how it is turned, and what is in it
 NULL_AT, NULL_TURN = (4.75, 0, 0), .3
 DUCK = (-1.5, .02, 4.0)
 rng = np.random.default_rng(7)
@@ -38,44 +39,30 @@ down = np.minimum(view.rays[..., 1], -1e-4); t = -view.eye[1] / down
 x, z = view.eye[0] + view.rays[..., 0] * t, view.eye[2] + view.rays[..., 2] * t
 lake = (z > -6) & (view.rays[..., 1] < 0)
 
-# the skull of the barrels is the one in the R of the logo
-alpha = np.asarray(Image.open(HERE / "logo.png").getchannel("A")) < 128
-todo, seen = [(850, 345)], np.zeros_like(alpha)
-while todo:
-    i, j = todo.pop()
-    if 770 <= i < 930 and 300 <= j < 490 and alpha[j, i] and not seen[j, i]:
-        seen[j, i] = True; todo += [(i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)]
-ys, xs = np.where(seen); SKULL = seen[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+# what is in the barrels: two marks, drawn after simpleicons.org
+LABELS = {name: np.asarray(Image.open(HERE / f"{name}.png")) for name in ("snowflake", "databricks")}
 
 
-def barrel(where, ax, ay, az):
+def barrel(where, ax, ay, az, colour, name, up):
+    label = LABELS[name]; tall = label.shape[0] / label.shape[1]
     def thing(p):
         q = turned(p, where, ax=ax, ay=ay, az=az)
         x, y, z = q[..., 0], q[..., 1], q[..., 2]
         r = F(.6) + F(.035) * np.exp(-((np.abs(y) - F(.33)) / F(.07)) ** 2) + F(.04) * np.exp(-((np.abs(y) - F(.93)) / F(.05)) ** 2)
         side = np.hypot(x, z) - r
         d = np.maximum(np.maximum(side, np.abs(y) - F(.95)) * F(.8), -np.maximum(np.hypot(x, z) - F(.52), F(.86) - y))
-        u, w = ((np.arctan2(x, z) * F(.6 / .86) + F(.5)) * SKULL.shape[1]).astype(int), ((F(.5) - y / F(.98)) * SKULL.shape[0]).astype(int)
-        ok = (u >= 0) & (u < SKULL.shape[1]) & (w >= 0) & (w < SKULL.shape[0]) & (side > -F(.05))
-        printed = np.zeros(len(x), bool); printed[ok] = SKULL[w[ok], u[ok]]
+        u, w = ((x + F(.5)) * label.shape[1]).astype(int), ((F(.5) - (y - F(up)) / F(tall)) * label.shape[0]).astype(int)
+        ok = (u >= 0) & (u < label.shape[1]) & (w >= 0) & (w < label.shape[0]) & (side > -F(.05)) & (z > 0)
+        printed = np.zeros(len(x), bool); printed[ok] = label[w[ok], u[ok]]
         goo = egg(q, (0, .9, 0), (.53, .12, .53))
-        for a, low, thick in ((.98, -.3, .12), (.62, .5, .07), (-.12, .62, .07), (-.86, .1, .11), (-1.3, -.4, .1)):
+        for a, low, thick in ((1.25, -.2, .1), (.62, .76, .06), (-1.15, .3, .1), (-1.5, -.4, .1)):
             goo = melt(goo, limb(q, (np.sin(a) * .6, .95, np.cos(a) * .6), (np.sin(a) * .64, low, np.cos(a) * .64), thick * .8, thick), .12)
-        return {"can": d + F(.001) * printed, "print": d + F(.001) * ~printed, "slime": goo}
+        return {colour: d + F(.001) * printed, "label": d + F(.001) * ~printed, "slime": goo}
     return thing
 
 
-def duck(p):
-    q = turned(p, DUCK, ay=.42, az=-.05) / F(.8) * v(-1, 1, 1)
-    body = melt(melt(egg(q, (0, .12, 0), (.62, .36, .42)), egg(q, (.5, .3, 0), (.26, .2, .16)), .14), ball(q, (-.34, .62, 0), .3), .1)
-    parts = {"can": np.minimum(body, egg(q, (.12, .22, .34), (.32, .17, .14))), "wood": np.minimum(egg(q, (-.66, .6, 0), (.17, .05, .13)), egg(q, (-.63, .52, 0), (.13, .035, .1))),
-             "eye": np.minimum.reduce([ball(q, (-.5, .7, .2), .085), ball(q, (-.33, .7, .27), .075), ball(q, (-.42, .85, .17), .06)]),        # it swims here every day
-             "pupil": np.minimum.reduce([ball(q, (-.545, .705, .262), .04), ball(q, (-.36, .705, .33), .036), ball(q, (-.45, .87, .22), .028)])}
-    return {k: d * F(.8) for k, d in parts.items()}
-
-
 turn = lambda p: turned(p, NULL_AT, ay=NULL_TURN)
-things = [(barrel(*b), b[0], 90) for b in BARRELS] + [(lambda p: null(turn(p)), (NULL_AT[0], 2.2, 0), 150), (duck, DUCK, 60)]
+things = [(barrel(*b), b[0], 90) for b in BARRELS] + [(lambda p: null(turn(p)), (NULL_AT[0], 2.2, 0), 150), (lambda p: duck(turned(p, DUCK, ay=.42, az=-.05)), DUCK, 60)]
 
 # the slime is brighter where something stands in it, and it carries rings around it
 spot = np.stack([x, np.zeros_like(x), z], -1)[lake]
@@ -103,4 +90,4 @@ d.rectangle((3, 3, 100, 58), outline=K, width=3); d.text((52, 30), "NULL", K, fo
 cx, cy = view.cell((NULL_AT[0] - .27, 1.45, .95)); big.paste(tag, (round(cx * S - tag.width / 2), round(cy * S - tag.height / 2)), tag)
 # the logo, on its own black edge
 big.paste(K, (0, 0), ink.filter(ImageFilter.MaxFilter(15)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(1.2))); big.paste(mark, mark_at, mark)
-big.convert("P", palette=Image.ADAPTIVE, colors=96).save(ASSETS / "banner.png", optimize=True)
+big.quantize(256, method=Image.MEDIANCUT, kmeans=2, dither=0).save(ASSETS / "banner.png", optimize=True)

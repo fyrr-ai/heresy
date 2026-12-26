@@ -1,8 +1,9 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="HERESY in dripping green letters over a lake of glowing slime at night. In front of the moon stands NULL, a green mutant janitor in purple overalls with a slimy mop. Two barrels with skulls leak into the lake, and a rubber duck with three eyes swims past.">
+  <img src="docs/assets/banner.png" alt="HERESY in dripping green letters over a lake of glowing slime at night. In front of the moon stands NULL, a green mutant janitor in purple overalls with a slimy mop. A blue barrel with the logo of Snowflake and a red one with the logo of Databricks leak into the lake, and a rubber duck with three eyes swims past.">
 </p>
 
 <p align="center">
+  <a href="#how-it-works">How it works</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#the-seven-deadly-sins-of-sql">Seven deadly sins</a> ·
   <a href="#change-it-without-fear">Proofs</a> ·
@@ -11,15 +12,39 @@
   <a href="#questions">Questions</a>
 </p>
 
-SQL answers every question, even the ones that make no sense. **Heresy asks back.**
+<img align="right" width="124" src="docs/assets/dashboard.png" alt="An old monitor. A green line climbs so fast that it breaks out of the screen, and it drips.">
 
-It is an experimental language for data transformations. You write what one row is and what a number
-means. The compiler writes the SQL for DuckDB and ClickHouse, and refuses when the number would lie.
+**Nobody reads SQL any more.** Your agent writes it, your dashboard shows it, and you believe it.
+
+That would be fine if SQL ever said no. Give it an order with two barrels, and it counts the money
+twice. No error, no warning, just a very nice chart.
+
+**Heresy is a small experimental language that your agent writes instead.** It compiles to plain SQL,
+and it refuses to compile what SQL lets through: money counted twice, euros added to dollars, orders
+that vanish in a join. The agent reads why, repairs it and tries again, all before you see a number.
 
 ![A terminal. SQL says that an order of 100 euros was 400. The same mistake in Heresy is refused with the reason and three ways to fix it, and a green mutant says NOPE. Then the right program prints a table where one order waits for its exchange rate. At the end a change is proven to keep every number the same, and the mutant puts on glasses and says Q.E.D.](docs/assets/demo.gif)
 
 Real output. The typing and the colours are faked, the errors are not.
 [How it was recorded](docs/art/demo.py).
+
+## How it works
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img width="118" src="docs/assets/agent.png" alt="A cheerful robot carries a tall pile of papers."></td>
+    <td align="center" width="33%"><img width="170" src="docs/assets/null-nope.png" alt="A green mutant with a mop gives a paper back. It is stamped NOPE."></td>
+    <td align="center" width="33%"><img width="157" src="docs/assets/duck.png" alt="A rubber duck with three eyes swims in slime and holds a sheet in its beak. It says SQL."></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>1. Your agent describes the data.</b> What one row is, what a number means, and what to do when something is missing. No joins, no <code>group by</code>.</td>
+    <td valign="top"><b>2. The compiler reads it, so you do not have to.</b> Would a number count something twice, mix units or lose rows? Then it says no, why, and how to fix it.</td>
+    <td valign="top"><b>3. Plain SQL comes out.</b> For DuckDB or ClickHouse. You run it where you run SQL today. No server, no new engine, and nothing connects to your data.</td>
+  </tr>
+</table>
+
+One thing is left for you, because no machine can know it: whether `revenue = sum(eur)` is what you
+call revenue. That is one line per number, not eighty lines of joins.
 
 ## Meet NULL
 
@@ -27,7 +52,7 @@ Real output. The typing and the colours are faked, the errors are not.
 
 NULL was a data janitor. One night there was a wet floor, a `LEFT JOIN` and an open barrel of
 undocumented SQL. What climbed out was green, furious and allergic to wrong numbers. NULL now reads
-every program before it becomes SQL.
+every program before it becomes SQL. Somebody has to.
 
 ## Quick start
 
@@ -115,8 +140,26 @@ sin sql *.each | duckdb slime.duckdb
 | Oct&nbsp;31 | CZ | 1 | 0 | 1 | 100 | No dollar rate yet. The order waits, and the table says so. |
 | Oct&nbsp;31 | unknown | 1 | 40 | 0 | 80 | Nobody knows customer 99. The money is real anyway. |
 
-Both files have 44 lines, and 77 lines of SQL come out. Read them, run them, commit them. `sin` only prints and never
-connects to your warehouse. For ClickHouse add `--click`.
+Both files have 44 lines, and 77 lines of SQL come out. You may read them, but you no longer have to.
+`sin` only prints and never connects to your warehouse. For ClickHouse add `--click`.
+
+## Let your agent sin
+
+<img align="right" width="118" src="docs/assets/agent-horns.png" alt="The same robot with the same papers. It has grown red horns.">
+
+An agent writes wrong SQL exactly as fast as right SQL, and both look fine. Here it may sin as much
+as it likes. The compiler catches it, explains, and waits for the next try. You see what is left when
+they are done with each other.
+
+Paste this:
+
+```text
+Write my data transformations in Heresy instead of SQL. First read
+https://raw.githubusercontent.com/fyrr-ai/heresy/main/examples/tour/tour.each,
+the whole language on one page. Run `sin check` after every edit. When it
+refuses, read `why` and `fix` and repair the cause. When you change something
+that exists, show me what `sin same` says.
+```
 
 ## The seven deadly sins of SQL
 
@@ -125,13 +168,13 @@ SQL commits every one of them without a word. Heresy refuses every one of them a
 <!-- sins -->
 | Sin | What it did | SQL says | The truth | Why Heresy says no |
 | --- | --- | ---: | ---: | --- |
-| [**Gluttony**](examples/sins/gluttony.each) | Served the order again with every barrel | [200 €](examples/sins/gluttony.sql) | 100 € | the sum would count it once for every `barrel` |
-| [**Lust**](examples/sins/lust.each) | Put euros and dollars into one bed | [200](examples/sins/lust.sql) | 200 what? | 10 dollars and 10 crowns are not 20 of anything |
-| [**Greed**](examples/sins/greed.each) | Added up the stock of two days | [20 barrels](examples/sins/greed.sql) | 10 barrels | a sum over several days counts the same pieces again |
-| [**Sloth**](examples/sins/sloth.each) | Joined left and never asked who has no partner | [1 order](examples/sins/sloth.sql) | 1 or 2, ask | a row without a partner would silently fail the condition |
-| [**Wrath**](examples/sins/wrath.each) | Took the average of averages | [5.50 €/l](examples/sins/wrath.sql) | 1.01 €/l | a day with one order would weigh as much as a day with a thousand |
-| [**Envy**](examples/sins/envy.each) | Divided by rows that belong to somebody else | [50 €](examples/sins/envy.sql) | 100 € | the two numbers are made of different rows |
-| [**Pride**](examples/sins/pride.each) | Published a number that was not finished | [100 €](examples/sins/pride.sql) | nobody knows yet | a number that is not complete yet looks like any other number |
+| <img width="78" src="docs/assets/sins/gluttony.png" alt="An orange blob with a whole barrel in its mouth."><br>[**Gluttony**](examples/sins/gluttony.each) | Served the order again with every barrel | [200 €](examples/sins/gluttony.sql) | 100 € | the sum would count it once for every `barrel` |
+| <img width="78" src="docs/assets/sins/lust.png" alt="A pink blob with hearts in its eyes."><br>[**Lust**](examples/sins/lust.each) | Put euros and dollars into one bed | [200](examples/sins/lust.sql) | 200 what? | 10 dollars and 10 crowns are not 20 of anything |
+| <img width="78" src="docs/assets/sins/greed.png" alt="A yellow blob holds up two barrels and grins."><br>[**Greed**](examples/sins/greed.each) | Added up the stock of two days | [20 barrels](examples/sins/greed.sql) | 10 barrels | a sum over several days counts the same pieces again |
+| <img width="78" src="docs/assets/sins/sloth.png" alt="A blue puddle that has almost fallen asleep."><br>[**Sloth**](examples/sins/sloth.each) | Joined left and never asked who has no partner | [1 order](examples/sins/sloth.sql) | 1 or 2, ask | a row without a partner would silently fail the condition |
+| <img width="78" src="docs/assets/sins/wrath.png" alt="A red blob with horns, fists and clenched teeth."><br>[**Wrath**](examples/sins/wrath.each) | Took the average of averages | [5.50 €/l](examples/sins/wrath.sql) | 1.01 €/l | a day with one order would weigh as much as a day with a thousand |
+| <img width="78" src="docs/assets/sins/envy.png" alt="A green blob whose eyes stand on stalks and look at somebody else."><br>[**Envy**](examples/sins/envy.each) | Divided by rows that belong to somebody else | [50 €](examples/sins/envy.sql) | 100 € | the two numbers are made of different rows |
+| <img width="78" src="docs/assets/sins/pride.png" alt="A purple blob with a crown, its eyes closed."><br>[**Pride**](examples/sins/pride.each) | Published a number that was not finished | [100 €](examples/sins/pride.sql) | nobody knows yet | a number that is not complete yet looks like any other number |
 
 NULL is rude but helpful. Every refusal says where, why and how to fix it:
 
@@ -149,10 +192,13 @@ error[repeated]: this contains a value of `order`, and one `order` has many `bar
 
 ## How does it know?
 
-You never write a join or a `group by`, so you cannot write a wrong one. The compiler follows three
-things through the whole program, the way other compilers follow types:
+<img align="right" width="157" src="docs/assets/rats.png" alt="Six rats sit on top of each other.">
 
-- **Keys.** A link leads to one partner, found by its whole key. It cannot multiply rows.
+Nobody writes a join or a `group by` here, so nobody can write a wrong one. The compiler follows
+three things through the whole program, the way other compilers follow types:
+
+- **Keys.** A link leads to one partner, found by its whole key. It cannot multiply rows. (We had two
+  rats. Then somebody forgot the `on`.)
 - **Units.** `[currency] * [EUR/currency] = [EUR]`. Euros never meet dollars in a sum, and a stock
   level never adds up over days.
 - **Gaps.** A row without its partner is `missing`, has to `wait` or is out (`skip`). You say which.
@@ -163,9 +209,11 @@ things through the whole program, the way other compilers follow types:
 
 ## Do not trust the source either
 
-Every line of a `source` is a promise, and one key that comes twice ruins the best program. `sin
-deploy` prints a script that first asks the sources whether they keep their promises, then builds
-every table aside, and only then puts them in place:
+<img align="right" width="134" src="docs/assets/source.png" alt="Slime runs out of a rusty pipe. Two eyes look out of the dark behind it.">
+
+You never know what lives in a source. Every line of a `source` is a promise, and one key that comes
+twice ruins the best program. `sin deploy` prints a script that first asks the sources whether they
+keep their promises, then builds every table aside, and only then puts them in place:
 
 ```sh
 sin deploy *.each | duckdb -bail slime.duckdb > /dev/null
@@ -216,18 +264,6 @@ example from thousands of tiny databases that `sin` makes up and runs in your lo
 neither decides it, you read `tried and not proven`. The command ends with 0 if a machine may say yes
 and with 2 if a person has to look, so it fits into CI. `sin review` prints the same for a pull
 request: the sentences that changed and what they do.
-
-## Let your agent sin
-
-An agent writes wrong SQL exactly as fast as right SQL, and both look fine. A Heresy program is
-short enough for you to read, and the compiler reads it before you do. Paste this:
-
-```text
-Write my data transformations in Heresy instead of SQL. First read
-https://raw.githubusercontent.com/fyrr-ai/heresy/main/examples/tour/tour.each, the whole
-language on one page. Run `sin check` after every edit. When it refuses, read `why` and `fix`
-and repair the cause. When you change something that exists, show me what `sin same` says.
-```
 
 ## The whole language on one page
 
@@ -320,6 +356,10 @@ example 'an order without a rate waits' {
 
 ## What it cannot do
 
+<img align="right" width="118" src="docs/assets/floor.png" alt="A yellow sign stands in a puddle of slime. It says WET FLOOR.">
+
+NULL has not mopped here yet.
+
 - **It is an experiment.** The language will change, and your files will have to follow. Pin a commit.
 - **It has no engine.** It prints scripts, and you run them with what you have: cron, dbt, Dagster, a
   very patient intern. Tables are built whole, there are no incremental loads.
@@ -337,6 +377,11 @@ example 'an order without a rate waits' {
 
 **Is this a joke?** The mutant is. The compiler is not.
 
+**Can't I just tell my agent to be careful?** You can. It will answer "You're absolutely right!" and
+join the table anyway.
+
+**Will my boss like it?** The numbers will get smaller. Choose a good day.
+
 **Why is the command called `sin`?** You will type it all day, and `heresy` is exactly twice as long.
 
 **Why do the files end in `.each`?** A program says what *each* order and *each* barrel is.
@@ -348,11 +393,18 @@ as one `select`, so it fits into a model.
 
 **Can I use it in production?** NULL also thought that the barrel was safe.
 
+**Who is the duck?** `DISTINCT`. Somebody put it in years ago, and nobody dares to take it out.
+
+**Why do Snowflake and Databricks leak?** They are innocent, it is the SQL inside. Both names and logos
+are trademarks of their owners, who have nothing to do with this lake.
+
 **What does NULL think about all this?** `NULL`.
 
 ## Contributing
 
-Did a wrong number get past NULL? That is the best bug report there is.
+<img align="right" width="101" src="docs/assets/bucket.png" alt="A mop stands in a bucket full of slime.">
+
+There is a second mop. Did a wrong number get past NULL? That is the best bug report there is.
 [Confess](https://github.com/fyrr-ai/heresy/issues/new/choose) with the smallest program that shows
 it and the number you expected. New sins are welcome too: one `.each`, one `.sql` and one number that
 makes people nervous. [CONTRIBUTING.md](CONTRIBUTING.md) covers the rest.

@@ -89,6 +89,8 @@ def main():
     for link in re.findall(r"\]\(([^)\s]+)\)|(?:href|src)=\"([^\"]+)\"", text):
         link = link[0] or link[1]
         if not (link.startswith("http") or link[1:] in heads if link[0] in "#h" else (ROOT / link).exists()): wrong.append(f"{link} leads nowhere")
+    for picture in (ROOT / "docs/assets").rglob("*.*"):
+        if str(picture.relative_to(ROOT)) not in text: wrong.append(f"nobody sees {picture.name}")
 
     for r in rooms: shutil.rmtree(r)
     print("\n\n".join(wrong) or "the README tells the truth"); sys.exit(bool(wrong))

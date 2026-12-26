@@ -2,30 +2,18 @@
 # dependencies = ["numpy", "pillow"]
 # ///
 """The demo: every command is run in a copy of the examples, and its real output is typed into a picture of a terminal.
-It writes docs/assets/demo.gif and two portraits of NULL, and needs `sin`, `duckdb`, `z3` and `git` on the path."""
+It writes docs/assets/demo.gif and needs `sin`, `duckdb`, `z3` and `git` on the path."""
 import os, shutil, subprocess, tempfile
 from PIL import ImageDraw
 from scene import *
-from null import null, lamp
+from null import portrait
 
 EXAMPLES = HERE.parent.parent / "examples"
 W, H, CW, LH, X0, Y0 = 1600, 860, 16, 39, 28, 34
 BG, TEXT, DIM, SAID, TYPED, PROMPT, PINK, YELLOW, WHITE = (6, 13, 8), (126, 244, 112), (70, 142, 74), (164, 206, 158), (228, 255, 218), (184, 122, 255), (255, 64, 146), (255, 206, 0), (250, 255, 248)
 MONO, COMIC = font("VT323", 40, layout_engine=ImageFont.Layout.BASIC), font("Bangers", 74)       # basic: no ligatures, a cell is a letter
 
-
-
-def portrait(pose, look, ay, n=96, m=122):
-    """NULL down to the bib, cut out, with a black edge."""
-    pic = Picture(View(m, n, (0, 3.0, 16), (-.02, 2.95, 0), 3.9)); turn = lambda p: turned(p, (0, 0, 0), ay=ay); shine = lamp((0, 0, 0), lambda q: null(q, pose, look))
-    pic.march(lambda p: null(turn(p), pose, look), lambda p, n, ink, ray: shine(turn(p), turn(n), ink, turn(ray)))
-    on = np.pad(pic.depth < 1e8, 1); wide = np.max([on[1 + y:n + 1 + y, 1 + x:m + 1 + x] for y in (-1, 0, 1) for x in (-1, 0, 1)], 0)
-    a = np.zeros((n, m, 4), np.uint8); a[..., :3] = pic.ink * on[1:-1, 1:-1, None]; a[..., 3] = wide * 255
-    return Image.fromarray(a).resize((m * 4, n * 4), Image.NEAREST)
-
-
-faces = {"nope": portrait("mop", (-.05, .03), .12), "fine": portrait("thumb", (-.05, .02), .2), "proof": portrait("reading", (-.05, 0), .2)}
-faces["fine"].save(ASSETS / "null.png", optimize=True); faces["proof"].save(ASSETS / "null-proof.png", optimize=True)
+faces = {"nope": portrait("mop", (-.05, .03), .12)[0], "fine": portrait("thumb")[0], "proof": portrait("reading", (-.05, 0))[0]}
 
 # the place where the commands are run
 room = pathlib.Path(tempfile.mkdtemp()); shutil.copytree(EXAMPLES / "sins", room / "sins"); slime = room / "slime"; slime.mkdir()
