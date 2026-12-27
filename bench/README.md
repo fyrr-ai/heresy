@@ -159,7 +159,7 @@ median of three runs, on a laptop with an Intel i9-12900H, four threads for dbt:
 <!-- speed -->
 | | One line changed | Everything |
 | --- | ---: | ---: |
-| Heresy | 0.07 | 5.3 |
+| Heresy | 0.08 | 6 |
 | dbt 2.0.20 | 2.5 | 15 |
 | dbt 1.12.8 | 4.8 | 76 |
 

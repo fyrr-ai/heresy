@@ -73,9 +73,9 @@ only when the mistake shows in the data. `sin check` reads the files and needs n
 reads the error and tries again, so every wait counts many times. We changed one line in a project of 900
 models:
 
-![Bars for the time until the answer is there. Heresy with sin check takes 0.07 seconds, and a purple octopus is wide awake. dbt 2.0 with dbt build --select takes 2.5 seconds, and the octopus is asleep. dbt 1.12 takes 4.8 seconds, and it snores.](docs/assets/speed.png)
+![Bars for the time until the answer is there. Heresy with sin check takes 0.08 seconds, and a purple octopus is wide awake. dbt 2.0 with dbt build --select takes 2.5 seconds, and the octopus is asleep. dbt 1.12 takes 4.8 seconds, and it snores.](docs/assets/speed.png)
 
-Building all 900 takes 5.3 s with Heresy, 15 s with dbt 2.0 and 76 s with dbt 1.12.
+Building all 900 takes 6 s with Heresy, 15 s with dbt 2.0 and 76 s with dbt 1.12.
 [How we measured](bench/README.md#speed)
 
 ## Meet NULL

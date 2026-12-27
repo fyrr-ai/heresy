@@ -143,8 +143,8 @@
  ],
  "speed": {
   "Heresy": {
-   "all": 5.35,
-   "one line": 0.07
+   "all": 6.0,
+   "one line": 0.08
   },
   "dbt 2.0.20": {
    "all": 14.62,
