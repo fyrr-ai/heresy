@@ -1,0 +1,8 @@
+-- What people ask of whole groups, and an amount of an order shared among its lines.
+measure average_order = revenue / known_orders
+
+table mart.monthly = orders, revenue, revenue / (revenue per month) as share, average_order, average_order per month as average_of_month,
+    previous(revenue) as month_before, new_customers / (new_customers per all) as share_of_new, waiting(revenue) as waiting,
+    waiting(revenue) per month as waiting_in_month, previous(waiting(revenue)) as waiting_before by month, country
+table mart.best_countries = revenue, rank(complete(revenue)) per month as place, waiting(revenue) as waiting by month, country when place <= 2
+table mart.pace = revenue, running(revenue) per month as so_far, trailing(complete(revenue), 7) as last_7_days, waiting(revenue) as waiting, running(waiting(revenue)) per month as waiting_so_far by day

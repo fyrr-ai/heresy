@@ -1,0 +1,24 @@
+-- Reports that need a round of their own: siblings, children, days in a span, levels.
+now = raw.clock.now
+
+each count is one product_id, day in raw.stock latest by loaded_at {
+  -> product or missing
+  time day
+  category = product.category else 'unknown'
+  measure units = sum(on_hand) at last day per product_id
+}
+
+each event is one subscription_id, at in raw.subscription_events {
+  runs      = kind in ('start', 'resume')
+  stops     = next(at) per subscription_id by at
+  first_day = day(at)
+  last_day  = day(stops else now) - 1
+}
+
+each paid_day is one (event, day) where event.runs and day between event.first_day and event.last_day {
+  time day
+  measure paid_days = count()
+}
+
+table mart.stock_month_end   = units by month, category
+table mart.subscription_days = paid_days by month

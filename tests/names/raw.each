@@ -1,0 +1,20 @@
+days in 'Europe/Prague'
+source raw.t {
+  id       int
+  k_id     int
+  key      int
+  value    decimal [currency]
+  currency text
+  w        int
+  d0       text
+  m0       text or null means none
+  n0       int
+  h        int
+  one      int
+  seen     time
+  made     time
+  v        time
+  arrives by v
+}
+source raw.r { group text  order int  day date  rate decimal [EUR/group]  v time  arrives by v }
+source raw.newest { id int  l_g text  here int  v time  arrives by v }

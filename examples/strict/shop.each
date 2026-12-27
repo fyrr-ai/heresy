@@ -1,0 +1,42 @@
+days in 'UTC'
+
+each rate is one currency, day in raw.rates latest by loaded_at
+
+each customer is one customer_id in raw.customers latest by updated_at
+
+each product is one product_id in raw.products latest by loaded_at
+
+each order is one order_id in raw.orders latest by updated_at {
+  -> customer or missing
+  -> rate or wait
+  time day
+  counts when status in ('paid', 'shipped', 'cancelled')
+
+  day     = day(ordered_at)
+  country = customer.country else 'unknown'
+  eur     = case when currency = 'EUR' then 1 else rate.eur_per_unit end
+  money   = amount * eur
+
+  require amount >= 0 'an order cannot cost less than nothing'
+
+  measure orders  = count()
+  measure revenue = sum(money)
+
+  is_first = month(day) = min(month(day)) per customer_id
+  measure new_customers = count(distinct customer_id) where is_first
+  measure new_revenue   = sum(money) where is_first
+}
+
+each line is one order_id, line_no in raw.order_lines, part of order {
+  -> product or missing
+
+  category = product.category else 'unknown'
+  cost     = quantity * unit_cost_eur
+
+  measure cost = sum(cost) where order.money is not null
+}
+
+measure margin = (revenue - cost) / revenue
+
+table mart.daily_sales   = orders, revenue as revenue_eur, waiting(revenue) as waiting by day, country
+table mart.weekly_margin = revenue as revenue_eur, cost as cost_eur, margin, waiting(revenue) as waiting by week

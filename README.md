@@ -38,7 +38,7 @@ Real output. The typing and the colours are faked, the errors are not.
   <tr>
     <td valign="top"><b>1. Your agent describes the data.</b> What one row is, what a number means, and what to do when something is missing. No joins, no <code>group by</code>.</td>
     <td valign="top"><b>2. The compiler reads it, so you do not have to.</b> Would a number count something twice, mix units or lose rows? Then it says no, why, and how to fix it.</td>
-    <td valign="top"><b>3. Plain SQL comes out.</b> For DuckDB or ClickHouse. You run it where you run SQL today. No server, no new engine, and nothing connects to your data.</td>
+    <td valign="top"><b>3. Plain SQL comes out.</b> For DuckDB or ClickHouse. You run it where you run SQL today. No server, no new engine, and nothing connects to your warehouse.</td>
   </tr>
 </table>
 
@@ -91,7 +91,7 @@ every program before it becomes SQL. Somebody has to.
 Slime Inc. sells slime by the barrel. Its data looks like yours: one order was exported twice, one
 customer is in no table, and one dollar rate has not arrived yet.
 
-You need [Rust](https://rustup.rs) 1.88 or later and [DuckDB](https://duckdb.org).
+You need [Rust](https://rustup.rs) 1.88 or later and [DuckDB](https://duckdb.org) 2.0 or later.
 
 ```sh
 git clone https://github.com/fyrr-ai/heresy && cd heresy
@@ -173,7 +173,7 @@ sin sql *.each | duckdb slime.duckdb
 | Oct&nbsp;31 | unknown | 1 | 40 | 0 | 80 | Nobody knows customer 99. The money is real anyway. |
 
 Both files have 44 lines, and 77 lines of SQL come out. You may read them, but you no longer have to.
-`sin` only prints and never connects to your warehouse. For ClickHouse add `--click`.
+`sin` never connects to your warehouse, you run what it prints. For ClickHouse add `--click`.
 
 ## Let your agent sin
 
@@ -191,11 +191,11 @@ try. You only see what is left. Paste this:
 
 ```text
 Write my data transformations in Heresy instead of SQL. First read
-https://raw.githubusercontent.com/fyrr-ai/heresy/main/examples/tour/tour.each,
-the whole language on one page. Run `sin check` after every edit. When it
-refuses, read `why` and `fix` and repair the cause. When it wants a reason and
-I gave you none, ask me and do not make one up. When you change something that
-exists, show me what `sin same` says.
+https://raw.githubusercontent.com/fyrr-ai/heresy/main/docs/guide.md, it
+teaches the language. Run `sin check` after every edit. When it refuses, read
+`why` and `fix` and repair the cause. When it wants a reason and I gave you
+none, ask me and do not make one up. When you change something that exists,
+show me what `sin same` says.
 ```
 
 ## The seven deadly sins of SQL
@@ -311,8 +311,8 @@ for example
     mart.daily  2026-03-10, unknown: orders 1 · revenue 0 · waiting 1 · litres 0 → no row
 ```
 
-One order is enough to see what broke. The proof comes from [Z3](https://github.com/Z3Prover/z3), the
-example from thousands of tiny databases that `sin` makes up and runs in your local `duckdb`. If
+One order is enough to see what broke. For the proof you need [Z3](https://github.com/Z3Prover/z3). The
+example comes from thousands of tiny databases that `sin` makes up and runs in your local `duckdb`. If
 neither decides it, you read `tried and not proven`. The command ends with 0 if it is proven, with 1 if it
 was only tried and with 2 if the numbers move, so it fits into CI. `sin review` prints the same for a pull
 request: the sentences that changed and what they do.
@@ -352,7 +352,8 @@ rows of today show the mistake. `sin same` makes up rows that do.
 
 ## The whole language on one page
 
-[tour.each](examples/tour/tour.each) compiles, and `sin test` replays the example at its end.
+[tour.each](examples/tour/tour.each) compiles, and `sin test` replays the example at its end. The details
+are in [the reference](docs/reference.md), and agents learn from [the guide](docs/guide.md).
 
 <details>
 <summary>Show the page</summary>
@@ -453,15 +454,16 @@ NULL has not mopped here yet.
 - **It is not proven that agents make fewer mistakes with it.** [We tried](#who-notices), and the difference
   was too small to tell.
 - **It has no engine.** It prints scripts, and you run them with what you have: cron, dbt, Dagster, a
-  very patient intern. Tables are built whole, there are no incremental loads.
+  very patient intern. The scripts build every table whole. `sin refresh` loads only what is new, but it is
+  made for tests: it writes into a local DuckDB file or ClickHouse folder.
 - **It speaks two dialects.** DuckDB and ClickHouse. Postgres, Snowflake, BigQuery and Databricks do
-  not work yet.
+  not work yet. [What a new one needs](CONTRIBUTING.md#a-new-database)
 - **It trusts you where it has to.** `sin check --trust` lists what no row could ever refute.
 - **It does not know your business.** Call cancelled orders revenue, and it adds them up in perfect
   euros. It asks why the limit is 100, but it cannot tell whether the answer is true.
-- **It does not know all of SQL.** What it cannot say goes in as plain SQL with a promised shape:
-  `from sql '...'`. There the compiler sees less, and agents do it a lot: 44 of the 48 programs in our test
-  had such a piece.
+- **It does not know all of SQL.** What it cannot say goes in as plain SQL, with the columns that it
+  promises and a reason: `from sql"""..."""`. There the compiler sees less, and agents do it a lot: 44 of the 48
+  programs in our test had such a piece.
 
 ## Questions
 

@@ -1,0 +1,4 @@
+-- One row per order for whoever wants rows, and numbers that only share the calendar.
+table mart.orders = *, 'EUR' as money_in of each order
+table mart.activity = orders, units, paid_days by month
+table mart.new_customers = new_customers, new_revenue as revenue_eur, new_revenue / revenue as share, waiting(new_revenue) as waiting by month, country when new_customers > 0

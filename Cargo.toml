@@ -1,0 +1,27 @@
+[package]
+name = "heresy"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "An experimental language that compiles to SQL: the compiler finds mistakes before the query runs"
+license = "Apache-2.0"
+repository = "https://github.com/fyrr-ai/heresy"
+
+[[bin]]
+name = "sin"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1.0.157"
+
+[profile.release]
+strip = true
+
+# for work on the compiler: `cargo build --profile quick`
+[profile.quick]
+inherits = "release"
+opt-level = 1
+lto = "off"
+incremental = true
+codegen-units = 32
+strip = false

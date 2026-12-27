@@ -1,0 +1,23 @@
+-- names that the compiler, SQL or an engine use themselves
+each t is one id in raw.t latest by v {
+  -> g(id) or missing
+  -> r(currency, 1) as of day however old or wait
+  time day
+  day    = day(seen)
+  select = value * r.rate
+  from   = g.l_g else 'unknown'
+  count  = w + n0
+  sum    = min(day) per w
+  u      = sum(p.quantity)
+  picked = count > 1
+  measure rows_   = count()
+  measure total   = sum(select)
+  measure cost    = count(distinct k_id) where picked
+  measure weight  = sum(u)
+}
+each g is one id in raw.newest latest by v
+each r is one group, order, day in raw.r latest by v
+each p is one id, one in raw.t latest by v, part of t { quantity = n0  measure quantities = sum(n0) }
+table mart.keys   = rows_, total, waiting(total) as waiting, cost, weight as h by day, from as d0
+table mart.newest = rows_ as m0, total as here, waiting(total) as w, rank(rows_) per month as made by month, d0 as cost when d0 != 'x'
+table mart.seen   = *, 1 as t of each t

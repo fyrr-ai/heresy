@@ -1,0 +1,26 @@
+-- Values of a whole that are made of its parts, and values over siblings that are made of those.
+each basket is one order_id in raw.orders latest by updated_at {
+  time day
+  counts when status in ('paid', 'shipped', 'cancelled')
+  day     = day(ordered_at)
+  pieces  = sum(item.quantity)
+  kinds   = count(distinct item.product_id)
+  dearest = max(item.unit_cost_eur)
+  size    = case when pieces > 8 then 'big' when pieces > 0 then 'small' else 'empty' end
+  so_far  = sum(pieces) per customer_id by ordered_at, order_id
+  regular = so_far > 20
+
+  measure baskets       = count()
+  measure basket_pieces = sum(pieces)
+  measure big_kinds     = max(kinds)
+  measure regulars      = count(distinct customer_id) where regular
+}
+
+each item is one order_id, line_no in raw.order_lines, part of basket {
+  measure item_pieces    = sum(quantity)
+  measure big_items      = count() where basket.size = 'big'
+}
+
+table mart.baskets  = baskets, basket_pieces, big_kinds by month, size
+table mart.regulars = regulars by month
+table mart.items    = item_pieces, big_items by week

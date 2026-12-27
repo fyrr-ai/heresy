@@ -51,8 +51,9 @@ that repaired a number which people had already seen, up to 100 fixes and at mos
 
 We did this twice. The first hundred gave 23 to 42. Then we used them to improve the compiler, so they say nothing
 about it any more. The second hundred is new: nobody who worked on the compiler had read a case before it was finished,
-we only knew how many of each kind there were. All numbers here come from the second hundred. Since then the compiler
-got four small repairs and no new rule.
+we only knew how many of each kind there were. All numbers here come from the second hundred. Since then we repaired
+14 faults in the compiler, and it refuses a few more names. About the 158 programs that the judges wrote, `sin check`
+still says the same.
 
 Two AI judges read every case without seeing each other's answers: what would have happened to this mistake in
 Heresy? They could only answer `A`, "it cannot happen, or it is stopped without anybody having thought of it",
