@@ -6,7 +6,7 @@
 
 Needs `sin`, `duckdb` and `z3` on the path.
 """
-import csv, datetime, json, os, pathlib, re, shutil, subprocess, sys, tempfile
+import csv, datetime, json, math, os, pathlib, re, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
@@ -79,10 +79,12 @@ def main():
         (slime / "slime.each").write_text(new); return run("sin same ../../before/*.each to *.each", slime, code)
     answers = [same(0, ("measure revenue = sum(eur)", "measure revenue = sum(eur) where not (status = 'cancelled')")),
                same(0, ("('paid', 'shipped')", "('shipped', 'paid')"), ("  eur     = amount * rate.eur_per_unit", "  _rate   = rate.eur_per_unit\n  eur     = amount * _rate")),
-               same(2, ("customer or missing", "customer or skip"))]
+               same(2, ("in ('paid', 'shipped') not ('cancelled')", "in ('shipped') not ('paid', 'cancelled')"))]
     for (change, says), real in zip(rows(text, "<!-- same -->"), answers):
         if says.split(",")[0] not in real or ("proven" in says) != ("proven" in real): wrong.append(f"{change}: {says}\n--- real\n{real}")
     if f"```text\n{answers[2]}\n```" not in text: wrong.append(f"`sin same` says\n{answers[2]}")
+    guess = same(1, ("day     = day(ordered_at)", 'day date = duck"""cast({ordered_at} as date)"""'))
+    if "tried and not proven" not in guess: wrong.append(f"a change that nobody can prove\n{guess}")
 
     # who notices: the claims are what bench/ says, and SQL and Heresy are asked again
     bench = ROOT / "bench"; page = (bench / "README.md").read_text(); marks = json.loads((bench / "results.json").read_text())["mistakes"]
@@ -96,20 +98,42 @@ def main():
     expect("the speed in bench/README.md", rows(page, "<!-- speed -->"), [[t, short(s["one line"]), short(s["all"])] for t, s in speed.items()])
     says = "takes {} s with Heresy, {} s with dbt 2.0 and {} s with dbt 1.12".format(*(short(s["all"]) for s in speed.values()))
     if says not in " ".join(text.split()): wrong.append(f"bench/results.json says: {says}")
-    real = list(csv.DictReader(open(bench / "real.csv"))); judges = lambda r, tool: (r[f"{tool} 1"], r[f"{tool} 2"]); usual = [r for r in real if "yes" in judges(r, "dbt")]
-    ours, dbt = ([sum(judges(r, tool).count(v) >= n for r in real) for n in (2, 1)] for tool, v in (("heresy", "A"), ("dbt", "yes"))); there = {v: sum(r["tests there"] == v for r in usual) for v in ("yes", "no", "unknown")}
-    def place(r): h, d = judges(r, "heresy"), r in usual; return [("A" in h and d), "A" in h, d, "D" in h, "N" in h, True].index(True)
+    takes = [f"{short(s['one line'])} seconds" for s in speed.values()]
+    if re.findall(r"takes ([\d.]+ seconds)", text) != takes: wrong.append(f"the picture of the speed says other numbers than {takes}")
+
+    # the real bug fixes: the second hundred counts, the first one helped to improve the compiler
+    judges = lambda r, tool: (r[f"{tool} 1"], r[f"{tool} 2"])
+    def count(real, tool, v): return [sum(judges(r, tool).count(v) >= n for r in real) for n in (2, 1)]
+    old, real = ([r for r in csv.DictReader(open(bench / "real.csv")) if r["hundred"] == h] for h in ("first", "second")); expect("the fixes", (100, 100), (len(old), len(real)))
+    ours, dbt, usual = count(real, "heresy", "A"), count(real, "dbt", "yes"), [r for r in real if "yes" in judges(r, "dbt")]; there = {v: sum(r["tests there"] == v for r in usual) for v in ("yes", "no", "unknown")}
+    def place(r): h, d = judges(r, "heresy"), r in usual; return [("A" in h and d), "A" in h, d, "S" in h, "D" in h, "N" in h, True].index(True)
     expect("the judges in bench/README.md", [r[1:] for r in rows(page, "<!-- judges -->")], [[str(n) for n in pair] for pair in (ours, dbt)])
-    expect("the reasons in bench/README.md", [r[1] for r in rows(page, "<!-- why -->")], [str(sum(place(r) == k for r in real)) for k in range(6)])
-    for what, says in ((text, f"would have caught {dbt[0]} to {dbt[1]} of the mistakes, but the right test was there only {there['yes']} times. Heresy would have caught {ours[0]} to {ours[1]} without a test"),
-                       (page, f"Of these {dbt[1]} mistakes, the tests in the project would have caught {there['yes']}. For {there['no']} nobody had written the test. For {there['unknown']} we cannot tell")):
-        if len(real) != 100 or says not in " ".join(what.split()): wrong.append(f"bench/real.csv says: {says}")
+    expect("the reasons in bench/README.md", [r[1] for r in rows(page, "<!-- why -->")], [str(sum(place(r) == k for r in real)) for k in range(7)])
+
+    # the new reports: what two models wrote in dbt, in dbt with a page of questions, and in Heresy
+    trial, tools = list(csv.DictReader(open(bench / "reports.csv"))), ("dbt", "questions", "heresy"); bad = lambda r, tool, k: "mistake" in r[f"{tool} {k}"]
+    each = {t: [sum(bad(r, t, k) for r in trial) for k in "12"] for t in tools}; all_ = {t: sum(each[t]) for t in tools}; n = 2 * len(trial); ask = len(re.findall(r"^\d+\. ", (bench / "questions.md").read_text(), re.M))
+    through = {t: sum(r[f"{t} compared"] == "equal" and (bad(r, t, 1) or bad(r, t, 2)) for r in trial) for t in tools}
+    expect("the reports in bench/README.md", [r[1:] for r in rows(page, "<!-- reports -->")], [[str(x[t]) for t in tools] for x in ({t: each[t][0] for t in tools}, {t: each[t][1] for t in tools}, all_, through)])
+    better, worse = (sum(bad(r, a, k) > bad(r, b, k) for r in trial for k in "12") for a, b in (("dbt", "heresy"), ("heresy", "dbt"))); luck = 2 * sum(math.comb(better + worse, i) for i in range(worse + 1)) / 2 ** (better + worse)
+    sql = sum(r[f"plain SQL {k}"] == "yes" for r in trial for k in "12")
+
+    for what, says in ((text, f"Of 100 real mistakes from public projects, Heresy would have caught {ours[0]} to {ours[1]} and the usual dbt tests {dbt[0]} to {dbt[1]}."),
+                       (text, f"dbt tests would have caught {dbt[0]} to {dbt[1]} of the mistakes, but the right test was there only {there['yes']} times. Heresy would have caught {ours[0]} to {ours[1]} without a test"),
+                       (page, f"Of these {dbt[1]} mistakes, the tests in the project would have caught {there['yes']}. For {there['no']} nobody had written the test. For {there['unknown']} we cannot tell"),
+                       (page, "The first hundred gave {} to {}".format(*count(old, "heresy", "A"))),
+                       (text, f"In dbt {all_['dbt']} of the {n} were wrong and nothing complained, in Heresy {all_['heresy']}. In dbt with [a page of {ask} questions](bench/questions.md) it was {all_['questions']}."),
+                       (page, f"From dbt to Heresy {better} reports got better and {worse} got worse. If both were equally good, a difference this large would still come up in {luck:.0%} of".replace("%", "")),
+                       (page, f"It was {(all_['dbt'] - all_['heresy']) / n:.0%} of 100".replace("%", "")),
+                       (text, f"{sql} of the {n} programs in our test"), (page, f"{sql} of the {n} programs in Heresy contain")):
+        if says not in " ".join(what.split()): wrong.append(f"the data in bench/ say: {says}")
 
     # no link goes nowhere
-    heads = {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.*)$", re.sub(r"```.*?```", "", text, flags=re.S), re.M)}
-    for link in re.findall(r"\]\(([^)\s]+)\)|(?:href|src)=\"([^\"]+)\"", text):
-        link = link[0] or link[1]
-        if not (link.startswith("http") or link[1:] in heads if link[0] in "#h" else (ROOT / link.split("#")[0]).exists()): wrong.append(f"{link} leads nowhere")
+    def heads(words): return {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.*)$", re.sub(r"```.*?```", "", words, flags=re.S), re.M)}
+    for here, words in ((README, text), (bench / "README.md", page)):
+        for link in (a or b for a, b in re.findall(r"\]\(([^)\s]+)\)|(?:href|src)=\"([^\"]+)\"", words)):
+            file, _, head = link.partition("#"); goal = here.parent / file if file else here
+            if not (link.startswith("http") or goal.exists() and (not head or head in heads(goal.read_text()))): wrong.append(f"{link} leads nowhere")
     for picture in (ROOT / "docs/assets").rglob("*.*"):
         if str(picture.relative_to(ROOT)) not in text: wrong.append(f"nobody sees {picture.name}")
 

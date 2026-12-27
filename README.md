@@ -14,11 +14,12 @@
 </p>
 
 Heresy is an experimental language that compiles to SQL. It is to SQL what TypeScript is to JavaScript:
-the compiler finds the mistakes before the query runs.
+the compiler finds mistakes before the query runs.
 
 Agents write the SQL now and nobody reads it any more, so the compiler has to. We put 20 mistakes into
 the same small project. SQL caught none of them, dbt caught 6 with 43 tests, and Heresy caught
-[18](#who-notices) without a test.
+[18](#who-notices) without a test. Of 100 real mistakes from public projects, Heresy would have caught
+34 to 45 and the usual dbt tests 18 to 21.
 
 ![A terminal. SQL says that an order of 100 euros was 400. The same mistake in Heresy is refused with the reason and three ways to fix it, and a green mutant says NOPE. Then the right program prints a table where one order waits for its exchange rate. At the end a change is proven to keep every number the same, and the mutant puts on glasses and says Q.E.D.](docs/assets/demo.gif)
 
@@ -41,7 +42,8 @@ Real output. The typing and the colours are faked, the errors are not.
 </table>
 
 One thing is left for you, because no machine can know it: whether `revenue = sum(eur)` is what you
-call revenue. That is one line per number, not eighty lines of joins.
+call revenue. That is one line per number, not eighty lines of joins. When your agent picks a limit or a
+date, it has to write down why, and `sin decisions` prints all of that on one page.
 
 ## Who notices?
 
@@ -55,18 +57,24 @@ dbt runs the same SQL with all of its built-in tests. Of the 18 that Heresy caug
 euros to cents, and orders were counted on the wrong day. [All 20 mistakes](bench/README.md)
 
 We picked these mistakes ourselves, and we wrote all the tests. In real projects people forget to write them.
-We looked at 100 bug fixes from public projects: the usual dbt tests would have caught 22 to 35 of the
-mistakes, but the right test was there only 15 times. Heresy would have caught 23 to 42 without a test.
-[How we counted](bench/README.md#100-real-bug-fixes)
+So we took 100 bug fixes from public projects, and the compiler was finished before we read them. The usual
+dbt tests would have caught 18 to 21 of the mistakes, but the right test was there only 7 times. Heresy would
+have caught 34 to 45 without a test. [How we counted](bench/README.md#100-real-bug-fixes)
+
+Catching old mistakes does not prove that agents make fewer new ones, so we tested that too. Two AI models
+wrote the same 24 reports in dbt and in Heresy, each about something that a public project had once got wrong.
+In dbt 16 of the 48 were wrong and nothing complained, in Heresy 12. In dbt with
+[a page of 13 questions](bench/questions.md) it was 11. Differences this small can be chance, so we cannot
+say yet that agents make fewer mistakes in Heresy. [How we tested](bench/README.md#144-new-reports)
 
 A dbt test checks data, not code. It needs a real database where the model is already built, and it fails
 only when the mistake shows in the data. `sin check` reads the files and needs no database. An agent tries,
 reads the error and tries again, so every wait counts many times. We changed one line in a project of 900
 models:
 
-![Bars for the time until the answer is there. Heresy with sin check takes 0.07 seconds, and a purple octopus is wide awake. dbt 2.0 with dbt build --select takes 2.7 seconds, and the octopus is asleep. dbt 1.12 takes 4.7 seconds, and it snores.](docs/assets/speed.png)
+![Bars for the time until the answer is there. Heresy with sin check takes 0.07 seconds, and a purple octopus is wide awake. dbt 2.0 with dbt build --select takes 2.5 seconds, and the octopus is asleep. dbt 1.12 takes 4.8 seconds, and it snores.](docs/assets/speed.png)
 
-Building all 900 takes 3.6 s with Heresy, 15 s with dbt 2.0 and 82 s with dbt 1.12.
+Building all 900 takes 5.3 s with Heresy, 15 s with dbt 2.0 and 76 s with dbt 1.12.
 [How we measured](bench/README.md#speed)
 
 ## Meet NULL
@@ -177,15 +185,16 @@ you    Now it is zero.
 agent  You're absolutely right!
 ```
 
-Here it may sin as much as it likes. The compiler catches it, says why, and waits for the next try.
-You only see what is left. Paste this:
+Here it may sin as much as it likes. The compiler catches what it can, says why, and waits for the next
+try. You only see what is left. Paste this:
 
 ```text
 Write my data transformations in Heresy instead of SQL. First read
 https://raw.githubusercontent.com/fyrr-ai/heresy/main/examples/tour/tour.each,
 the whole language on one page. Run `sin check` after every edit. When it
-refuses, read `why` and `fix` and repair the cause. When you change something
-that exists, show me what `sin same` says.
+refuses, read `why` and `fix` and repair the cause. When it wants a reason and
+I gave you none, ask me and do not make one up. When you change something that
+exists, show me what `sin same` says.
 ```
 
 ## The seven deadly sins of SQL
@@ -228,8 +237,8 @@ three things through the whole program, the way other compilers follow types:
   and there is no `ON` that a rat could eat.
 - **Units.** `[currency] * [EUR/currency] = [EUR]`. Euros never meet dollars in a sum, and a stock
   level never adds up over days.
-- **Gaps.** A row without its partner is `missing`, has to `wait` or is out (`skip`). You say which.
-  A number that waits never appears without saying so.
+- **Gaps.** A row without its partner is `missing` or has to `wait`. You say which. The row is never
+  dropped, and the table has to show what waits.
 
 `sin describe *.each` prints what it knows: every name with its type, its unit and how it adds up.
 `sin contract mart.daily *.each` prints what one table means and what it is made of.
@@ -243,8 +252,23 @@ twice ruins the best program. `sin deploy` prints a script that first asks the s
 keep their promises, then builds every table aside, and only then puts them in place:
 
 ```sh
-sin deploy *.each | duckdb -bail slime.duckdb > /dev/null
+sin deploy *.each | duckdb -bail slime.duckdb | tail -8
 ```
+
+<!-- run: cd examples/slime && duckdb slime.duckdb < data.sql && sin deploy *.each | duckdb -bail slime.duckdb | tail -8 -->
+```text
+┌───────────────────────────────────────────────────┐
+│                       says                        │
+│                      varchar                      │
+├───────────────────────────────────────────────────┤
+│ mart.daily: 4 rows, from 2026-10-30 to 2026-10-31 │
+│ mart.goo: 1 rows                                  │
+│   1 of 5 rows of order do not count               │
+└───────────────────────────────────────────────────┘
+```
+
+The last thing it prints is a first look at the new tables. It also says in how many rows a column is
+empty and, from ten rows up, which condition no row meets. Read it before somebody uses the tables.
 
 Now let a source lie. Customer 1 is suddenly there twice:
 
@@ -277,7 +301,7 @@ sin same ../before/*.each to *.each
 | --- | --- |
 | `sum(eur)` to `sum(eur) where not (status = 'cancelled')` | the same numbers, proven for every database that keeps the promises |
 | the order of a list, or a formula into two steps | the same by definition |
-| `or missing` to `or skip` | other numbers, and the smallest data that shows it: |
+| `in ('paid', 'shipped') not ('cancelled')` to `in ('shipped') not ('paid', 'cancelled')` | other numbers, and the smallest data that shows it: |
 
 ```text
 other numbers in mart.daily
@@ -288,8 +312,8 @@ for example
 
 One order is enough to see what broke. The proof comes from [Z3](https://github.com/Z3Prover/z3), the
 example from thousands of tiny databases that `sin` makes up and runs in your local `duckdb`. If
-neither decides it, you read `tried and not proven`. The command ends with 0 if a machine may say yes
-and with 2 if a person has to look, so it fits into CI. `sin review` prints the same for a pull
+neither decides it, you read `tried and not proven`. The command ends with 0 if it is proven, with 1 if it
+was only tried and with 2 if the numbers move, so it fits into CI. `sin review` prints the same for a pull
 request: the sentences that changed and what they do.
 
 ## The whole language on one page
@@ -315,6 +339,7 @@ source raw.orders {
   status       state in ('paid', 'shipped', 'cancelled')                  -- a closed list
   note         text or '' means none          -- an empty text is no text
   updated_at   time
+  ignores is_gift because 'somebody paid for the gift as well'   -- it marks rows: use it or say why not
 }
 source raw.barrels { order_id int  barrel_no int  goo text  litres int [litre] }
 source raw.people  { person_id int  country text  updated_at time }
@@ -326,7 +351,7 @@ each person is one person_id in raw.people latest by updated_at           -- the
 each rate   is one currency, day in raw.rates
 
 each order is one order_id in raw.orders latest by updated_at {
-  -- And if there is none? The row counts (missing), waits (wait) or is out (skip).
+  -- And if there is none? The row still counts (missing) or it waits (wait).
   -- If you say nothing, there must be one.
   customer -> person(customer_id) or missing
   seller   -> person(seller_id) or missing
@@ -339,6 +364,7 @@ each order is one order_id in raw.orders latest by updated_at {
   country = customer.country else 'unknown'   -- `else` stands for the missing partner
   eur     = amount * rate.eur_per_unit        -- [currency] * [EUR/currency] = [EUR]
   since 2026-11-01 eur = amount * rate.eur_per_unit * 0.9      -- another rule from that day on
+    because 'the bank keeps a tenth since November' not 'our prices went down'  -- who picks a number says why
   volume  = sum(barrel.litres)                -- from its many rows
   first   = min(day) per customer_id          -- among its siblings: next, previous, rank ...
   require amount >= 0 'nobody gets paid for taking our slime'
@@ -366,10 +392,12 @@ measure average_order = complete(revenue / orders)
 -- 4. Who wants to see it.
 table mart.months = orders, revenue, waiting(revenue) as waiting, average_order by month, country
 table mart.goo    = complete(goo_revenue) as revenue by month, goo when litres_sold > 100
+  because 'below 100 litres a month it is only a leak'
 table mart.pace   = running(complete(revenue)) per month as so_far by day
 table mart.orders = *, seller.country else '?' as seller_country of each order  -- rows, not groups
 panel 'Stock'     = stock by day, goo
 alert 'Rates are late' = waiting(revenue) as waiting by day when waiting(revenue) > 20
+  because 'up to 20 orders a day wait for the evening rates'
 
 -- 5. What you agreed on. `sin test` replays it for ever.
 example 'an order without a rate waits' {
@@ -388,17 +416,18 @@ example 'an order without a rate waits' {
 NULL has not mopped here yet.
 
 - **It is an experiment.** The language will change, and your files will have to follow. Pin a commit.
+- **It is not proven that agents make fewer mistakes with it.** [We tried](#who-notices), and the difference
+  was too small to tell.
 - **It has no engine.** It prints scripts, and you run them with what you have: cron, dbt, Dagster, a
   very patient intern. Tables are built whole, there are no incremental loads.
 - **It speaks two dialects.** DuckDB and ClickHouse. Postgres, Snowflake, BigQuery and Databricks do
   not work yet.
 - **It trusts you where it has to.** `sin check --trust` lists what no row could ever refute.
 - **It does not know your business.** Call cancelled orders revenue, and it adds them up in perfect
-  euros.
+  euros. It asks why the limit is 100, but it cannot tell whether the answer is true.
 - **It does not know all of SQL.** What it cannot say goes in as plain SQL with a promised shape:
-  `from sql '...'`.
-- **On ClickHouse, days must lie between 1970 and 2149.** Others turn into wrong days without an
-  error. That is a sin of ours, and it is on the list.
+  `from sql '...'`. There the compiler sees less, and agents do it a lot: 44 of the 48 programs in our test
+  had such a piece.
 
 ## Questions
 

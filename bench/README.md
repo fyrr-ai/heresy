@@ -44,10 +44,15 @@ Tests written by hand would catch more, on both sides. There are none here.
 
 ## 100 real bug fixes
 
-We picked the 20 mistakes ourselves, and we know our language. So we also took 100 bug fixes that we did not
-pick, they are in [real.csv](real.csv). There are 2,316 commits of the last three years in 15 public dbt and SQL
-projects whose message sounds like a bug fix. An AI that did not know what the list was for read them in random
-order and kept the first 100 that repaired a number which people had already seen, at most 12 per project.
+We picked the 20 mistakes ourselves, and we know our language. So we also took bug fixes that we did not pick, they
+are in [real.csv](real.csv). There are 2,316 commits of the last three years in 15 public dbt and SQL projects whose
+message sounds like a bug fix. An AI that did not know what the list was for read them in random order and kept those
+that repaired a number which people had already seen, up to 100 fixes and at most 12 per project.
+
+We did this twice. The first hundred gave 23 to 42. Then we used them to improve the compiler, so they say nothing
+about it any more. The second hundred is new: nobody who worked on the compiler had read a case before it was finished,
+we only knew how many of each kind there were. All numbers here come from the second hundred. Since then the compiler
+got four small repairs and no new rule.
 
 Two AI judges read every case without seeing each other's answers: what would have happened to this mistake in
 Heresy? They could only answer `A`, "it cannot happen, or it is stopped without anybody having thought of it",
@@ -56,30 +61,64 @@ after they had shown it with a program that runs.
 <!-- judges -->
 | Caught | Both judges agree | At least one |
 | --- | ---: | ---: |
-| By Heresy, without a test | 23 | 42 |
-| By dbt, if the project had every usual test | 22 | 35 |
+| By Heresy, without a test | 34 | 45 |
+| By dbt, if the project had every usual test | 18 | 21 |
 
-A dbt test has to be there, and often it was not. Of these 35 mistakes, the tests in the project would have caught 15.
-For 18 nobody had written the test. For 2 we cannot tell, because their test tolerates a few wrong rows.
+A dbt test has to be there, and often it was not. Of these 21 mistakes, the tests in the project would have caught 7.
+For 13 nobody had written the test. For 1 we cannot tell.
 
-Why is Heresy not far ahead of a project that has all the tests? Here is every mistake once, in the first row where at
-least one judge puts it:
+Six of the 34 are not refused. Heresy prints that something looks odd in the new table, for example that a condition
+meets no row, and somebody has to read it.
+
+Here is every mistake once, in the first row where at least one judge puts it:
 
 <!-- why -->
 | | Of 100 |
 | --- | ---: |
-| Heresy catches it, and so does a usual dbt test: mostly duplicates | 28 |
-| Only Heresy catches it, for example when rows arrive late | 14 |
-| Only a usual dbt test catches it: an empty column, a second key, a wrong code | 7 |
-| It is a business rule, for example whether an app store fee belongs to revenue | 30 |
-| Heresy cannot express that part, it stays SQL | 9 |
-| Heresy would catch it if somebody wrote one more sentence | 12 |
+| Heresy catches it, and so does a usual dbt test: mostly duplicates | 20 |
+| Only Heresy catches it: a missing value, half of a key, a condition that never matches | 25 |
+| Only a usual dbt test catches it | 1 |
+| Heresy wants to know the reason, but a wrong reason gets through | 12 |
+| It is a business rule, for example whether a revealed answer counts as an attempt | 32 |
+| Heresy cannot express that part, it stays SQL | 4 |
+| Only one more sentence in the program or a second source would show it | 6 |
 
-Among the 100 there is no mix of currencies, no average of averages and no summed stock level. We cannot tell whether
-these are rare or whether nobody notices them.
+Among the 100 there is one amount in the wrong currency, no average of averages and no summed stock level. We cannot
+tell whether these are rare or whether nobody notices them.
 
-The other answers in the file: `B` one more sentence in the program would stop it, `C` only a second source would
-show it, `D` a business rule, `E` it is about running the program, `N` the language cannot express it.
+The other answers in the file: `S` Heresy stops until somebody has written a reason, `B` one more
+sentence in the program would stop it, `C` only a second source would show it, `D` a business rule, `E` it is about
+running the program, `N` the language cannot express it.
+
+## 144 new reports
+
+Catching old mistakes does not prove that agents make fewer new ones. So we turned 24 of these fixes into orders for a
+new report. An order is a request, a description of the raw tables, and rows in which the old mistake changes the
+numbers. It does not say where the trap is.
+
+Two AI models wrote every report three times, in separate sessions: in dbt, in dbt with
+[a page of 13 questions](questions.md), and in Heresy, which they had never seen. The questions are the ones that Heresy
+asks. A report is wrong if it is wrong where the old mistake was. All results are in [reports.csv](reports.csv).
+
+<!-- reports -->
+| Wrong, and nothing complained | dbt | dbt and 13 questions | Heresy |
+| --- | ---: | ---: | ---: |
+| GPT-6 Luna, 24 reports | 12 | 7 | 7 |
+| Gemini 4 Hydrogen, 24 reports | 4 | 4 | 5 |
+| Together, 48 reports | 16 | 11 | 12 |
+| Both models, and a machine compares their tables, 24 pairs | 2 | 3 | 4 |
+
+- Before the first report we wrote down when we may say that Heresy prevents mistakes which dbt lets through: if at
+  least 15 of 100 fewer reports are wrong, and neither model gets worse. It was 8 of 100, and one model got worse. So
+  we do not say it.
+- From dbt to Heresy 6 reports got better and 2 got worse. If both were equally good, a difference this large would
+  still come up in 29 of 100 trials.
+- The questions helped as much as the language, and any tool can ask them.
+- Luna gained from the questions and from the language. Hydrogen gained from neither.
+- The best result needs no new language: both models write the report in dbt, and a machine compares the two tables. If
+  they are equal, the report goes live, otherwise a person decides. We only counted this after we knew the other rows.
+- 44 of the 48 programs in Heresy contain a piece of plain SQL, and there the compiler sees less.
+- New reports from a complete request are easier than a project that has grown for years. We have not tested that.
 
 ## Speed
 
@@ -94,9 +133,9 @@ median of three runs, on a laptop with an Intel i9-12900H, four threads for dbt:
 <!-- speed -->
 | | One line changed | Everything |
 | --- | ---: | ---: |
-| Heresy | 0.07 | 3.6 |
-| dbt 2.0.20 | 2.7 | 15 |
-| dbt 1.12.8 | 4.7 | 82 |
+| Heresy | 0.07 | 5.3 |
+| dbt 2.0.20 | 2.5 | 15 |
+| dbt 1.12.8 | 4.8 | 76 |
 
 - One line changed is `sin check *.each` for Heresy and `dbt build --select int_orders_50+` for dbt: the changed model,
   the 2 that depend on it and their 14 tests.

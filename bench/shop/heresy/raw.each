@@ -9,5 +9,5 @@ source raw.orders {
 }
 source raw.barrels   { order_id int  barrel_no int  goo text  litres int [litre] }
 source raw.rates     { currency text  day date  eur_per_unit decimal [EUR/currency] }
-source raw.customers { customer_id int  country kind in ('CZ', 'DE') or other }
+source raw.customers { customer_id int  country kind in ('AT', 'CZ', 'DE') or other }
 source raw.stock     { goo text  day date  litres int [litre] at day }

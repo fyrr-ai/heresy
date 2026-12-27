@@ -82,14 +82,14 @@
    "what": "Cancelled orders count",
    "SQL": null,
    "dbt": null,
-   "Heresy": "compiler error[state]: which `order` count? `status` goes through 'paid', 'shipped', 'cancelled'"
+   "Heresy": "compiler error[state]: which `order` count? `status` goes through 'paid', 'shipped', 'cancelled'; error[unused]: nothing asks for `status`"
   },
   {
    "name": "one l",
    "what": "The filter looks for 'canceled', the source writes 'cancelled'",
    "SQL": null,
    "dbt": null,
-   "Heresy": "compiler error[closed-list]: 'canceled' is not one of the values of this column: paid, shipped, cancelled; error[state]: and 'cancelled'? This rule about `status` does not say"
+   "Heresy": "compiler error[closed-list]: 'canceled' is not one of the values of this column: paid, shipped, cancelled"
   },
   {
    "name": "time zone",
@@ -143,16 +143,16 @@
  ],
  "speed": {
   "Heresy": {
-   "all": 3.58,
+   "all": 5.35,
    "one line": 0.07
   },
   "dbt 2.0.20": {
-   "all": 14.83,
-   "one line": 2.67
+   "all": 14.62,
+   "one line": 2.52
   },
   "dbt 1.12.8": {
-   "all": 82.25,
-   "one line": 4.73
+   "all": 75.65,
+   "one line": 4.75
   }
  }
 }

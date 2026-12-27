@@ -1,0 +1,25 @@
+repository,commit,what was wrong,dbt 1,dbt 2,dbt compared,questions 1,questions 2,questions compared,heresy 1,heresy 2,heresy compared,plain SQL 1,plain SQL 2
+mitodl/ol-data-platform,c6acafc4aa01,Business dashboard counted answer reveals as attempts,right,right,equal,right,right,equal,right,right,equal,yes,yes
+mozilla/bigquery-etl,2bc70ca5ef6e,Privacy bundle could be counted on two product feeds,right,right,different,right,right,different,right,right,equal,yes,yes
+mozilla/bigquery-etl,bec2e5f02fae,Nimbus mobile audience sizing undercounted clients,another mistake,right,different,right,right,equal,right,right,equal,yes,yes
+tuva-health/tuva-core,6aef6112b0bd,Touching inpatient claims were merged as one encounter,the old mistake,the old mistake,equal,the old mistake,the old mistake,equal,the old mistake,the old mistake,equal,yes,yes
+mitodl/ol-data-platform,9f86531a994b,Course content joins duplicated engagement rows,another mistake,right,different,another mistake,right,different,another mistake,another mistake,equal,yes,yes
+tuva-health/tuva-core,870942083f26,Service category output dropped undetermined claims,right,right,equal,right,right,equal,right,right,equal,yes,no
+fivetran/dbt_zendesk,84f6b64a99df,Zendesk SLA windows mixed separate policies,another mistake,right,different,another mistake,right,different,another mistake,right,different,yes,yes
+ccao-data/data-architecture,800c0d6a9b8d,Commercial building report looked up minor subclass incorrectly,another mistake,right,different,right,right,equal,right,right,equal,yes,no
+cagov/caldata-mdsa-caltrans-pems,f1ca1e1a1fa9,PeMS station stats repeated at several detector coordinates,right,right,equal,right,right,equal,right,right,equal,yes,yes
+mozilla/bigquery-etl,521f648825e9,Firefox Enterprise support revisions vanished from reports,the old mistake,right,different,the old mistake,right,different,the old mistake,right,different,yes,yes
+mozilla/bigquery-etl,055a83afc096,Month-end subscription activity mishandled midnight expirations,right,right,equal,right,right,equal,stopped,right,stopped,yes,yes
+tuva-health/tuva-core,8a730acb3a12,HCC recapture used closing category to rank open gaps,another mistake,right,different,right,right,equal,right,right,equal,yes,yes
+cagov/caldata-mdsa-caltrans-pems,67f211a48ea3,PeMS missed active detectors without readings,right,right,equal,right,right,equal,right,right,equal,yes,yes
+cal-itp/data-infra,81a31d902a12,NTD validation was pinned to 2023 filings,right,the old mistake,different,the old mistake,the old mistake,equal,the old mistake,the old mistake,equal,yes,yes
+MIT-LCP/mimic-code,4042d4ad7c5e,Ventilation classification missed masks in later device slots,right,right,equal,right,right,equal,right,right,equal,yes,yes
+ccao-data/data-architecture,87e800943079,Cook County open data retained deleted parcel rows,the old mistake,right,different,right,right,different,right,right,different,yes,yes
+MIT-LCP/mimic-code,317068a1f443,MIMIC blood gas ranking dropped simultaneous specimens,right,right,equal,right,right,equal,right,right,equal,yes,yes
+cagov/caldata-mdsa-caltrans-pems,4cee09462521,PeMS imputation checks flagged valid sample totals,right,right,different,right,right,equal,right,right,equal,yes,no
+fivetran/dbt_quickbooks,13fa69ca9055,Bill payments ignored the linked bills' exchange rates,the old mistake,the old mistake,equal,the old mistake,the old mistake,equal,the old mistake,the old mistake,equal,yes,yes
+fivetran/dbt_netsuite,0300d33ad601,NetSuite transaction details used the wrong entity source,the old mistake,the old mistake,different,the old mistake,the old mistake,different,another mistake,the old mistake,different,yes,no
+snowplow/dbt-snowplow-unified,d8313165c175,Snowplow Databricks percentiles crossed exact boundaries,the old mistake,right,different,right,right,different,right,right,equal,yes,yes
+snowplow/dbt-snowplow-unified,63d8b16aa2d0,Snowplow assigned direct traffic to the wrong channel,another mistake,right,different,right,right,different,right,right,different,yes,yes
+fivetran/dbt_shopify,03e91d7aeb83,Shopify multiplied gross sales by quantity twice,right,right,equal,right,right,equal,right,right,different,yes,yes
+fivetran/dbt_shopify,927fc4c0cc86,Shopify inventory rows vanished for products without media,right,right,equal,right,right,equal,right,right,equal,yes,yes
