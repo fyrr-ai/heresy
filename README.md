@@ -6,8 +6,9 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#who-notices">Who notices?</a> ·
   <a href="#quick-start">Quick start</a> ·
-  <a href="#the-seven-deadly-sins-of-sql">Seven deadly sins</a> ·
+  <a href="#the-seven-deadly-sins-of-sql">Seven sins</a> ·
   <a href="#change-it-without-fear">Proofs</a> ·
+  <a href="#let-two-agents-sin">Two agents</a> ·
   <a href="#the-whole-language-on-one-page">The language</a> ·
   <a href="#what-it-cannot-do">Limits</a> ·
   <a href="#questions">Questions</a>
@@ -315,6 +316,39 @@ example from thousands of tiny databases that `sin` makes up and runs in your lo
 neither decides it, you read `tried and not proven`. The command ends with 0 if it is proven, with 1 if it
 was only tried and with 2 if the numbers move, so it fits into CI. `sin review` prints the same for a pull
 request: the sentences that changed and what they do.
+
+## Let two agents sin
+
+<img align="right" width="240" src="docs/assets/authors.png" alt="A purple and an orange octopus each hold up a page of their own. A wall stands between them.">
+
+The compiler does not know what you meant. One agent counts a sale on the day of the order, another one
+on the day of its last change, and both programs compile. So give the task to two agents, best from two
+different makers, and show neither of them what the other one writes. Tell both how the tables and
+columns are called. Then compare:
+
+```sh
+sin same one/*.each to other/*.each
+```
+
+<!-- run 2: cp -r examples/slime one && cp -r examples/slime other && sed -i.bak 's/day(ordered_at)/day(updated_at)/' other/slime.each && sin same one/*.each to other/*.each -->
+```text
+other numbers in mart.daily
+for example
+    raw.orders  ordered_at 2026-03-10 12:00 · currency EUR · amount 100 · status paid · updated_at 2026-04-22 08:00
+    mart.daily  2026-03-10, unknown: orders 1 · revenue 0 · waiting 1 · litres 0 → no row
+                2026-04-22, unknown: no row → orders 1 · revenue 0 · waiting 1 · litres 0
+```
+
+You need no SQL to say whether this order belongs to March or to April. Everybody [above](#who-notices)
+missed the same mistake.
+
+Five AI models wrote the same 24 changes, and 9 of the 120 programs were wrong. We compared each of these
+with the programs of the other four models, and 30 of the 36 comparisons noticed it. Right programs were
+questioned in vain in 30 of 444 comparisons. [How we counted](bench/README.md#two-authors)
+
+It costs a second agent, and two agents can still make the same mistake. It works in dbt as well: of the 24
+reports above, only 2 were wrong in the same way from both models. But finished tables differ only if the
+rows of today show the mistake. `sin same` makes up rows that do.
 
 ## The whole language on one page
 

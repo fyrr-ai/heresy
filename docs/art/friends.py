@@ -74,6 +74,16 @@ def agent(p):
 PAGE = (1.46, 1.3, .9)
 
 
+def authors(p):
+    """One task, two makers and a wall."""
+    one, two = agent(p + v(APART, 0, 0)), agent((p - v(APART, 0, 0)) * v(-1, 1, 1))
+    two["orange/skin"] = two.pop("violet/skin")
+    return {k: add([a[k] for a in (one, two) if k in a]) for k in one | two} | {"steel": slab(p, (0, 1.75, .3), (.05, 1.75, 1.1), .04)}
+
+
+APART = 2.4
+
+
 def duck(p):
     """It had two eyes before the join."""
     q = p / F(.8) * v(-1, 1, 1)
@@ -276,19 +286,20 @@ def picture(name, thing, w, h, at, tall, turn=0, write=None):
 
 
 def save(name, im, view, write=None):
-    if write: note(im, view, *write)
+    for one in write or (): note(im, view, *one)
     file = ASSETS / f"{name}.png"; file.parent.mkdir(exist_ok=True); im.quantize(64, method=Image.FASTOCTREE, dither=0).save(file, optimize=True)
 
 
 PICTURES = {
-    "agent": (agent, 122, 100, (.06, 1.7, 0), 3.86, 0, ((1.46, 1.3, .95), ".each", 48, -5)),
-    "duck": (swims, 112, 96, (.02, 1.12, 0), 3.55, 0, ((1.36, .75, -.14), "SQL", 60, -6)), "rat": (rat, 112, 100, (.28, 1.36, 0), 3.3, .28, ((-.42, .86, 1.1), "ON", 56, -1)),
-    "source": (source, 96, 92, (.15, 1.25, 0), 3.5), "floor": (floor, 84, 84, (-.05, 1.12, 0), 3.0, .28, ((-.06, .5, .85), "WET FLOOR", 33, 0)),
+    "agent": (agent, 122, 100, (.06, 1.7, 0), 3.86, 0, [((1.46, 1.3, .95), ".each", 48, -5)]),
+    "authors": (authors, 168, 80, (0, 1.72, 0), 4.3, 0, [((s * (APART - 1.46), 1.3, .95), ".each", 34, 5 * s) for s in (-1, 1)]),
+    "duck": (swims, 112, 96, (.02, 1.12, 0), 3.55, 0, [((1.36, .75, -.14), "SQL", 60, -6)]), "rat": (rat, 112, 100, (.28, 1.36, 0), 3.3, .28, [((-.42, .86, 1.1), "ON", 56, -1)]),
+    "source": (source, 96, 92, (.15, 1.25, 0), 3.5), "floor": (floor, 84, 84, (-.05, 1.12, 0), 3.0, .28, [((-.06, .5, .85), "WET FLOOR", 33, 0)]),
     "bucket": (bucket, 72, 104, (.2, 1.95, 0), 4.5),
     **{f"sins/{f.__name__}": (f, 56, 50, (0, 1.02, 0), 2.6) for f in (gluttony, lust, greed, sloth, wrath, envy, pride)},
 }
 NULLS = {"null": ("thumb",), "null-proof": ("reading", (-.05, 0)), "null-nope": ("nope", (-.09, -.03), .16)}
-STAMP = (-1.55, 2.2, 1.95), "NOPE", 52, 14, (226, 0, 40), 6
+STAMP = [((-1.55, 2.2, 1.95), "NOPE", 52, 14, (226, 0, 40), 6)]
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or PICTURES:

@@ -120,6 +120,31 @@ asks. A report is wrong if it is wrong where the old mistake was. All results ar
 - 44 of the 48 programs in Heresy contain a piece of plain SQL, and there the compiler sees less.
 - New reports from a complete request are easier than a project that has grown for years. We have not tested that.
 
+## Two authors
+
+The compiler cannot see that a program says something else than you meant. We tried whether a second author can.
+
+- Two AI models invented two companies, one with charging stations and one with hotels. For each they wrote 12 requests
+  that are easy to misread, and the right programs.
+- Five other models wrote the same 24 changes: GPT-6 Luna, Gemini 4 Hydrogen, Gemini Helium, Claude Haiku 5.5 and GPT-6.2 Sol.
+  They got the request, the program before, a page about the language and the names of the new columns. Nobody saw the work
+  of another one.
+- `sin same` compared every program with the right one and with those of the other four. All pairs are in
+  [authors.csv](authors.csv).
+
+<!-- authors -->
+| | Comparisons | Noticed |
+| --- | ---: | ---: |
+| One of the 9 wrong programs with the other four | 36 | 30 |
+| One of the 111 right programs with the other four, so in vain | 444 | 30 |
+
+- The 6 that got through belong to one request. It does not say what to do with a charge that ends before it starts, and
+  three of the five models gave the same wrong answer.
+- In 60 more of the 444 `sin same` found no difference and could not prove that there is none. If somebody has to look at
+  those too, it is 90 of 444.
+- One of the 9 wrong programs does not compile any more. It counts as noticed.
+- The requests are invented, and every model wrote once. We did not measure what people answer when they are asked.
+
 ## Speed
 
 ```sh

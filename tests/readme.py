@@ -118,7 +118,17 @@ def main():
     better, worse = (sum(bad(r, a, k) > bad(r, b, k) for r in trial for k in "12") for a, b in (("dbt", "heresy"), ("heresy", "dbt"))); luck = 2 * sum(math.comb(better + worse, i) for i in range(worse + 1)) / 2 ** (better + worse)
     sql = sum(r[f"plain SQL {k}"] == "yes" for r in trial for k in "12")
 
-    for what, says in ((text, f"Of 100 real mistakes from public projects, Heresy would have caught {ours[0]} to {ours[1]} and the usual dbt tests {dbt[0]} to {dbt[1]}."),
+    # two authors who do not know of each other: every pair, once from either side
+    pairs = list(csv.DictReader(open(bench / "authors.csv"))); sides = [(r, r[a], r[f"{a} author"]) for r in pairs for a in ("one", "other")]; wrote = {(r["request"], who): how for r, how, who in sides}
+    noticed = lambda how, *say: [sum(h == how and (not say or r["sin same"] in say) for r, h, _ in sides), len({k for k, h in wrote.items() if h == how})]
+    bad_, seen, good, vain, open_ = noticed("wrong"), noticed("wrong", "other", "refused")[0], noticed("right"), noticed("right", "other", "refused")[0], noticed("right", "tried")[0]
+    expect("the authors in bench/README.md", [r[1:] for r in rows(page, "<!-- authors -->")], [[str(bad_[0]), str(seen)], [str(good[0]), str(vain)]])
+
+    for what, says in ((text, f"wrote the same {len({r['request'] for r in pairs})} changes, and {bad_[1]} of the {len(wrote)} programs were wrong. We compared each of these with the programs of the other four models, and {seen} of the {bad_[0]} comparisons noticed it."),
+                       (text, f"Right programs were questioned in vain in {vain} of {good[0]} comparisons."), (text, f"of the {len(trial)} reports above, only {through['dbt']} were wrong in the same way from both models"),
+                       (page, f"One of the {bad_[1]} wrong programs with"), (page, f"One of the {good[1]} right programs with"), (page, f"The {bad_[0] - seen} that got through belong to one request"),
+                       (page, f"In {open_} more of the {good[0]} `sin same` found no difference"), (page, f"it is {vain + open_} of {good[0]}"),
+                       (text, f"Of 100 real mistakes from public projects, Heresy would have caught {ours[0]} to {ours[1]} and the usual dbt tests {dbt[0]} to {dbt[1]}."),
                        (text, f"dbt tests would have caught {dbt[0]} to {dbt[1]} of the mistakes, but the right test was there only {there['yes']} times. Heresy would have caught {ours[0]} to {ours[1]} without a test"),
                        (page, f"Of these {dbt[1]} mistakes, the tests in the project would have caught {there['yes']}. For {there['no']} nobody had written the test. For {there['unknown']} we cannot tell"),
                        (page, "The first hundred gave {} to {}".format(*count(old, "heresy", "A"))),
@@ -130,10 +140,10 @@ def main():
 
     # no link goes nowhere
     def heads(words): return {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.*)$", re.sub(r"```.*?```", "", words, flags=re.S), re.M)}
-    for here, words in ((README, text), (bench / "README.md", page)):
+    for here, words in [(README, text), (bench / "README.md", page)] + [(f, f.read_text()) for f in (ROOT / "CONTRIBUTING.md", *(ROOT / "docs").glob("*.md"))]:
         for link in (a or b for a, b in re.findall(r"\]\(([^)\s]+)\)|(?:href|src)=\"([^\"]+)\"", words)):
             file, _, head = link.partition("#"); goal = here.parent / file if file else here
-            if not (link.startswith("http") or goal.exists() and (not head or head in heads(goal.read_text()))): wrong.append(f"{link} leads nowhere")
+            if not (link.startswith("http") or goal.exists() and (not head or head in heads(goal.read_text()))): wrong.append(f"{link} in {here.name} leads nowhere")
     for picture in (ROOT / "docs/assets").rglob("*.*"):
         if str(picture.relative_to(ROOT)) not in text: wrong.append(f"nobody sees {picture.name}")
 
