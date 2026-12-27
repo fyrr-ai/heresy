@@ -20,7 +20,7 @@ the compiler finds mistakes before the query runs.
 Agents write the SQL now and nobody reads it any more, so the compiler has to. We put 20 mistakes into
 the same small project. SQL caught none of them, dbt caught 6 with 43 tests, and Heresy caught
 [18](#who-notices) without a test. Of 100 real mistakes from public projects, Heresy would have caught
-34 to 45 and the usual dbt tests 18 to 21.
+at least 34 and the usual dbt tests at most 21.
 
 ![A terminal. SQL says that an order of 100 euros was 400. The same mistake in Heresy is refused with the reason and three ways to fix it, and a green mutant says NOPE. Then the right program prints a table where one order waits for its exchange rate. At the end a change is proven to keep every number the same, and the mutant puts on glasses and says Q.E.D.](docs/assets/demo.gif)
 
@@ -48,35 +48,24 @@ date, it has to write down why, and `sin decisions` prints all of that on one pa
 
 ## Who notices?
 
-We built the same three reports in SQL, dbt and Heresy. Then we made 20 mistakes in each of them, one at a
-time, and looked who complains.
+We made 20 mistakes in the same small project, one at a time: in SQL, in dbt and in Heresy.
 
 ![20 mistakes as 20 little monsters in three rows. In the row of SQL all 20 grin and walk away. In the row of dbt with its 43 tests 6 are stuck in green slime and 14 walk away. In the row of Heresy, which has no test, 18 are stuck and 2 walk away.](docs/assets/caught.png)
 
-dbt runs the same SQL with all of its built-in tests. Of the 18 that Heresy caught, 13 did not compile and
-5 stopped the deploy script before it touched a table. Two got through everywhere: the source switched from
-euros to cents, and orders were counted on the wrong day. [All 20 mistakes](bench/README.md)
+We picked these 20 ourselves. So we tried two more things:
 
-We picked these mistakes ourselves, and we wrote all the tests. In real projects people forget to write them.
-So we took 100 bug fixes from public projects, and the compiler was finished before we read them. The usual
-dbt tests would have caught 18 to 21 of the mistakes, but the right test was there only 7 times. Heresy would
-have caught 34 to 45 without a test. [How we counted](bench/README.md#100-real-bug-fixes)
+<!-- trials -->
+| | dbt | Heresy |
+| --- | ---: | ---: |
+| 100 real mistakes from public projects: **caught** | at most 21 | at least 34 |
+| 48 new reports written by AI: **wrong** without a warning | 16 | 12 |
 
-Catching old mistakes does not prove that agents make fewer new ones, so we tested that too. Two AI models
-wrote the same 24 reports in dbt and in Heresy, each about something that a public project had once got wrong.
-In dbt 16 of the 48 were wrong and nothing complained, in Heresy 12. In dbt with
-[a page of 13 questions](bench/questions.md) it was 11. Differences this small can be chance, so we cannot
-say yet that agents make fewer mistakes in Heresy. [How we tested](bench/README.md#144-new-reports)
+16 and 12 are too close to prove anything. [How we tested](bench/README.md)
 
-A dbt test checks data, not code. It needs a real database where the model is already built, and it fails
-only when the mistake shows in the data. `sin check` reads the files and needs no database. An agent tries,
-reads the error and tries again, so every wait counts many times. We changed one line in a project of 900
-models:
+dbt tests are often forgotten, and they need a real database. `sin check` needs no tests and no database,
+so the answer is there at once. One changed line in a project of 900 models:
 
 ![Bars for the time until the answer is there. Heresy with sin check takes 0.08 seconds, and a purple octopus is wide awake. dbt 2.0 with dbt build --select takes 2.5 seconds, and the octopus is asleep. dbt 1.12 takes 4.8 seconds, and it snores.](docs/assets/speed.png)
-
-Building all 900 takes 6 s with Heresy, 15 s with dbt 2.0 and 76 s with dbt 1.12.
-[How we measured](bench/README.md#speed)
 
 ## Meet NULL
 
@@ -322,9 +311,9 @@ request: the sentences that changed and what they do.
 <img align="right" width="240" src="docs/assets/authors.png" alt="A purple and an orange octopus each hold up a page of their own. A wall stands between them.">
 
 The compiler does not know what you meant. One agent counts a sale on the day of the order, another one
-on the day of its last change, and both programs compile. So give the task to two agents, best from two
-different makers, and show neither of them what the other one writes. Tell both how the tables and
-columns are called. Then compare:
+on the day of its last change, and both programs compile. So give the task to two agents from different
+makers. Neither sees the work of the other one, and both get the same names for tables and columns. Then
+compare:
 
 ```sh
 sin same one/*.each to other/*.each
@@ -339,16 +328,10 @@ for example
                 2026-04-22, unknown: no row → orders 1 · revenue 0 · waiting 1 · litres 0
 ```
 
-You need no SQL to say whether this order belongs to March or to April. Everybody [above](#who-notices)
-missed the same mistake.
+Does this order belong to March or to April? You need no SQL to answer that.
 
-Five AI models wrote the same 24 changes, and 9 of the 120 programs were wrong. We compared each of these
-with the programs of the other four models, and 30 of the 36 comparisons noticed it. Right programs were
-questioned in vain in 30 of 444 comparisons. [How we counted](bench/README.md#two-authors)
-
-It costs a second agent, and two agents can still make the same mistake. It works in dbt as well: of the 24
-reports above, only 2 were wrong in the same way from both models. But finished tables differ only if the
-rows of today show the mistake. `sin same` makes up rows that do.
+We tried it with five AI models. Wrong programs were noticed 30 times out of 36. Right ones were questioned
+30 times out of 444. [How we counted](bench/README.md#two-authors)
 
 ## The whole language on one page
 

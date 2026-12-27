@@ -90,14 +90,13 @@ def main():
     bench = ROOT / "bench"; page = (bench / "README.md").read_text(); marks = json.loads((bench / "results.json").read_text())["mistakes"]
     caught = {t: sum(bool(m[t]) for m in marks) for t in ("SQL", "dbt", "Heresy")}; early = sum((m["Heresy"] or "").startswith("compiler") for m in marks)
     tests = [t for f in (bench / "shop/dbt/models").rglob("*.yml") for t in re.findall(r"\b(?:unique|not_null|accepted_values|relationships)\b", re.sub(r"#.*", "", f.read_text()))]
-    for says in (f"We put {len(marks)} mistakes into the same small project. SQL caught none of them, dbt caught {caught['dbt']} with {len(tests)} tests, and Heresy caught [{caught['Heresy']}](#who-notices) without a test", f"Of the {caught['Heresy']} that Heresy caught, {early} did not compile and {caught['Heresy'] - early} stopped"):
-        if caught["SQL"] or says not in " ".join(text.split()): wrong.append(f"bench/results.json does not say: {says}")
+    for what, says in ((text, f"We put {len(marks)} mistakes into the same small project. SQL caught none of them, dbt caught {caught['dbt']} with {len(tests)} tests, and Heresy caught [{caught['Heresy']}](#who-notices) without a test"), (text, f"We made {len(marks)} mistakes in the same small project"),
+                       (page, f"finds {early} of the {len(marks)} mistakes above. The other {caught['Heresy'] - early} are found by the deploy script")):
+        if caught["SQL"] or says not in " ".join(what.split()): wrong.append(f"bench/results.json does not say: {says}")
     expect("bench/README.md", [[r[0]] + ["got away" not in c for c in r[1:]] for r in rows(page, "<!-- mistakes -->")], [[m["what"]] + [bool(m[t]) for t in caught] for m in marks])
     run("python3 bench/run.py --check SQL Heresy > /dev/null", ROOT)
     speed = json.loads((bench / "results.json").read_text())["speed"]; short = lambda s: f"{s:.2g}"
     expect("the speed in bench/README.md", rows(page, "<!-- speed -->"), [[t, short(s["one line"]), short(s["all"])] for t, s in speed.items()])
-    says = "takes {} s with Heresy, {} s with dbt 2.0 and {} s with dbt 1.12".format(*(short(s["all"]) for s in speed.values()))
-    if says not in " ".join(text.split()): wrong.append(f"bench/results.json says: {says}")
     takes = [f"{short(s['one line'])} seconds" for s in speed.values()]
     if re.findall(r"takes ([\d.]+ seconds)", text) != takes: wrong.append(f"the picture of the speed says other numbers than {takes}")
 
@@ -124,15 +123,14 @@ def main():
     bad_, seen, good, vain, open_ = noticed("wrong"), noticed("wrong", "other", "refused")[0], noticed("right"), noticed("right", "other", "refused")[0], noticed("right", "tried")[0]
     expect("the authors in bench/README.md", [r[1:] for r in rows(page, "<!-- authors -->")], [[str(bad_[0]), str(seen)], [str(good[0]), str(vain)]])
 
-    for what, says in ((text, f"wrote the same {len({r['request'] for r in pairs})} changes, and {bad_[1]} of the {len(wrote)} programs were wrong. We compared each of these with the programs of the other four models, and {seen} of the {bad_[0]} comparisons noticed it."),
-                       (text, f"Right programs were questioned in vain in {vain} of {good[0]} comparisons."), (text, f"of the {len(trial)} reports above, only {through['dbt']} were wrong in the same way from both models"),
+    expect("the trials in README.md", [r[1:] for r in rows(text, "<!-- trials -->")], [[f"at most {dbt[1]}", f"at least {ours[0]}"], [str(all_["dbt"]), str(all_["heresy"])]])
+    for what, says in ((text, f"Wrong programs were noticed {seen} times out of {bad_[0]}. Right ones were questioned {vain} times out of {good[0]}."), (text, f"| {n} new reports written by AI"), (text, f"{all_['dbt']} and {all_['heresy']} are too close to prove anything"),
+                       (page, f"wrote the same {len({r['request'] for r in pairs})} changes"), (page, f"[a page of {ask} questions](questions.md)"),
                        (page, f"One of the {bad_[1]} wrong programs with"), (page, f"One of the {good[1]} right programs with"), (page, f"The {bad_[0] - seen} that got through belong to one request"),
                        (page, f"In {open_} more of the {good[0]} `sin same` found no difference"), (page, f"it is {vain + open_} of {good[0]}"),
-                       (text, f"Of 100 real mistakes from public projects, Heresy would have caught {ours[0]} to {ours[1]} and the usual dbt tests {dbt[0]} to {dbt[1]}."),
-                       (text, f"dbt tests would have caught {dbt[0]} to {dbt[1]} of the mistakes, but the right test was there only {there['yes']} times. Heresy would have caught {ours[0]} to {ours[1]} without a test"),
+                       (text, f"Of 100 real mistakes from public projects, Heresy would have caught at least {ours[0]} and the usual dbt tests at most {dbt[1]}."),
                        (page, f"Of these {dbt[1]} mistakes, the tests in the project would have caught {there['yes']}. For {there['no']} nobody had written the test. For {there['unknown']} we cannot tell"),
                        (page, "The first hundred gave {} to {}".format(*count(old, "heresy", "A"))),
-                       (text, f"In dbt {all_['dbt']} of the {n} were wrong and nothing complained, in Heresy {all_['heresy']}. In dbt with [a page of {ask} questions](bench/questions.md) it was {all_['questions']}."),
                        (page, f"From dbt to Heresy {better} reports got better and {worse} got worse. If both were equally good, a difference this large would still come up in {luck:.0%} of".replace("%", "")),
                        (page, f"It was {(all_['dbt'] - all_['heresy']) / n:.0%} of 100".replace("%", "")),
                        (text, f"{sql} of the {n} programs in our test"), (page, f"{sql} of the {n} programs in Heresy contain")):
