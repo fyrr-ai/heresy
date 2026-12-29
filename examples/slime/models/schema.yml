@@ -1,0 +1,32 @@
+sources:
+  - name: raw
+    tables:
+      - name: orders
+        columns:
+          - {name: order_id, data_tests: [not_null]}
+          - {name: customer_id, data_tests: [not_null]}
+          - {name: amount, data_tests: [not_null]}
+          - {name: status, data_tests: [not_null, {accepted_values: {arguments: {values: [paid, shipped, cancelled]}}}]}
+          - {name: ordered_at, data_tests: [not_null]}
+          - {name: updated_at, data_tests: [not_null]}
+      - name: barrels
+        columns:
+          - {name: order_id, data_tests: [not_null]}
+          - {name: barrel_no, data_tests: [not_null]}
+          - {name: litres, data_tests: [not_null]}
+      - name: customers
+        columns:
+          - {name: customer_id, data_tests: [unique, not_null]}
+          - {name: country, data_tests: [not_null]}
+models:
+  - name: orders
+    columns:
+      - {name: order_id, data_tests: [unique, not_null]}
+  - name: revenue_by_day
+    columns:
+      - {name: day, data_tests: [unique, not_null]}
+      - {name: revenue, data_tests: [not_null]}
+  - name: revenue_by_country
+    columns:
+      - {name: country, data_tests: [unique, not_null]}
+      - {name: revenue, data_tests: [not_null]}

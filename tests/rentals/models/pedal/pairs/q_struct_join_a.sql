@@ -1,0 +1,2 @@
+-- differ: two rentals of a bike without a rider. (NULL, 1) = (NULL, 1) is true for rows in DuckDB, and NULL = NULL is not, so _a counts the other one and _b does not. Two rows
+select a.rental_id, count(b.rental_id) as others from {{ source('pedal', 'rentals') }} a left join {{ source('pedal', 'rentals') }} b on (a.rider_id, a.bike_id) = (b.rider_id, b.bike_id) and a.rental_id <> b.rental_id group by a.rental_id

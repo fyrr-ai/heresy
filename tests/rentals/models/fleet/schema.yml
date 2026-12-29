@@ -1,0 +1,262 @@
+sources:
+- name: fleet
+  tables:
+  - name: rides
+    columns:
+    - name: ride_id
+      data_tests:
+      - not_null: {}
+      - unique: {}
+    - name: rider_id
+      data_tests:
+      - not_null
+    - name: station_id
+      data_tests:
+      - not_null
+    - name: started_at
+      data_tests:
+      - not_null
+    - name: cents
+      data_tests:
+      - not_null
+    - name: state
+      data_tests:
+      - not_null
+      - accepted_values:
+          arguments:
+            values:
+            - done
+            - open
+            - void
+  - name: riders
+    columns:
+    - name: rider_id
+      data_tests:
+      - not_null: {}
+      - unique: {}
+    - name: updated_at
+      data_tests:
+      - not_null
+  - name: payments
+    columns:
+    - name: payment_id
+      data_tests:
+      - not_null: {}
+      - unique: {}
+    - name: ride_id
+      data_tests:
+      - not_null
+    - name: paid_at
+      data_tests:
+      - not_null
+  - name: stations
+    columns:
+    - name: station_id
+      data_tests:
+      - not_null: {}
+      - unique: {}
+    - name: label
+      data_tests:
+      - not_null
+  - name: repairs
+    columns:
+    - name: station_id
+      data_tests:
+      - not_null
+    - name: reported_at
+      data_tests:
+      - not_null
+models:
+- name: stg_rides
+  columns:
+  - name: ride_id
+    data_tests:
+    - not_null: {}
+    - unique: {}
+  - name: started_at
+    data_tests:
+    - not_null
+- name: stg_riders
+  columns:
+  - name: username
+    data_tests:
+    - unique
+- name: fleet_payments
+  columns:
+  - name: paid
+    data_tests:
+    - not_null
+- name: stg_stations
+  columns:
+  - name: label
+    data_tests:
+    - not_null
+  - name: station_id
+    data_tests:
+    - not_null: {}
+    - unique: {}
+- name: stg_repairs
+  columns:
+  - name: reported_at
+    data_tests:
+    - not_null
+- name: stg_plan_history
+  columns:
+  - name: rider_id
+    data_tests:
+    - not_null: {}
+    - unique: {}
+- name: stg_active
+  columns:
+  - name: ended_at
+    data_tests:
+    - not_null
+- name: int_fares
+  columns:
+  - name: fare
+    data_tests:
+    - in_range:
+        arguments:
+          lo: 0
+          hi: 500
+- name: int_paid
+  columns:
+  - name: ride_id
+    data_tests:
+    - not_null: {}
+    - unique: {}
+  - name: paid
+    data_tests:
+    - not_null
+- name: int_enriched
+  columns:
+  - name: label
+    data_tests:
+    - not_null
+- name: int_discount
+  columns:
+  - name: discount
+    data_tests:
+    - not_null
+- name: int_daily_repairs
+  columns:
+  - name: station_id
+    data_tests:
+    - unique
+- name: int_reconciled
+  columns:
+  - name: ride_id
+    data_tests:
+    - not_null: {}
+    - unique: {}
+  - name: received
+    data_tests:
+    - not_null
+- name: int_first_ride
+  columns:
+  - name: rider_id
+    data_tests:
+    - unique
+- name: daily_cash
+  columns:
+  - name: ride_day
+    data_tests:
+    - not_null: {}
+    - unique: {}
+- name: payment_feed
+  columns:
+  - name: payment_id
+    data_tests:
+    - not_null: {}
+    - unique: {}
+- name: station_overview
+  columns:
+  - name: label
+    data_tests:
+    - unique
+- name: rider_balance
+  columns:
+  - name: rider_id
+    data_tests:
+    - not_null: {}
+    - unique: {}
+  - name: balance
+    data_tests:
+    - not_null
+- name: rider_ltv
+  columns:
+  - name: ltv
+    data_tests:
+    - not_null
+- name: rider_activity
+  columns:
+  - name: completed
+    data_tests:
+    - not_null
+- name: daily_kpi
+  columns:
+  - name: revenue
+    data_tests:
+    - not_null
+- name: n01_scope
+  columns:
+  - name: paid_cents
+    data_tests:
+    - not_null:
+        config:
+          where: method = 'card'
+- name: n02_scope_child
+  columns:
+  - name: paid_cents
+    data_tests:
+    - not_null
+- name: n03_minority
+  columns:
+  - name: method
+    data_tests:
+    - not_null:
+        config:
+          error_if: '> 1'
+          warn_if: '> 0'
+- name: n04_threshold
+  columns:
+  - name: method
+    data_tests:
+    - not_null
+- name: n05_history
+  columns:
+  - name: ok
+    data_tests:
+    - not_null
+- name: n07_nonempty
+  columns:
+  - name: ok
+    data_tests:
+    - not_null
+- name: n12_bucket
+  columns:
+  - name: h
+    data_tests:
+    - unique
+- name: n15_matching
+  columns:
+  - name: normalized
+    data_tests:
+    - unique
+- name: n16_custom
+  columns:
+  - name: method
+    data_tests:
+    - not_null:
+        config:
+          fail_calc: count(*) // 2
+- name: n19_gap
+  columns:
+  - name: picked
+    data_tests:
+    - not_null
+- name: n20_calendar
+  columns:
+  - name: wk
+    data_tests:
+    - not_null

@@ -1,431 +1,292 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="HERESY in dripping green letters over a lake of glowing slime at night. In front of the moon stands NULL, a green mutant janitor in purple overalls with a slimy mop. A blue barrel with the logo of Snowflake and a red one with the logo of Databricks leak into the lake, and a rubber duck with three eyes swims past.">
+  <img src="docs/assets/banner.png" alt="HERESY in dripping green letters over a lake of glowing slime at night. In front of the moon stands NULL, a green mutant janitor in purple overalls with a slimy mop. Two barrels leak into the lake, and a rubber duck with three eyes swims past.">
 </p>
 
 <p align="center">
+  <a href="#two-models-that-everybody-writes">What it finds</a> ·
   <a href="#how-it-works">How it works</a> ·
-  <a href="#who-notices">Who notices?</a> ·
   <a href="#quick-start">Quick start</a> ·
-  <a href="#the-seven-deadly-sins-of-sql">Seven sins</a> ·
-  <a href="#change-it-without-fear">Proofs</a> ·
+  <a href="#the-seven-deadly-sins-of-incremental-models">Seven sins</a> ·
+  <a href="#change-it-without-fear">Changes</a> ·
   <a href="#let-two-agents-sin">Two agents</a> ·
-  <a href="#the-whole-language-on-one-page">The language</a> ·
+  <a href="#can-you-trust-it">Evidence</a> ·
   <a href="#what-it-cannot-do">Limits</a> ·
   <a href="#questions">Questions</a>
 </p>
 
-Heresy is an experimental language that compiles to SQL. It is to SQL what TypeScript is to JavaScript:
-the compiler finds mistakes before the query runs.
+**Your dbt tests are green. Your numbers can still be wrong.**
 
-Agents write the SQL now and nobody reads it any more, so the compiler has to. We put 20 mistakes into
-the same small project. SQL caught none of them, dbt caught 6 with 43 tests, and Heresy caught
-[18](#who-notices) without a test. Of 100 real mistakes from public projects, Heresy would have caught
-at least 34 and the usual dbt tests at most 21.
+Heresy runs your models on tens of thousands of tiny databases, and shows you one of the smallest that break them:
 
-![A terminal. SQL says that an order of 100 euros was 400. The same mistake in Heresy is refused with the reason and three ways to fix it, and a green mutant says NOPE. Then the right program prints a table where one order waits for its exchange rate. At the end a change is proven to keep every number the same, and the mutant puts on glasses and says Q.E.D.](docs/assets/demo.gif)
+> An order of 1.00 at 10:00, then `dbt run`. An order of 2.50 at 23:30, then `dbt run`.<br>
+> Your table says 2.50. A full refresh says 3.50.
 
-Real output. The typing and the colours are faked, the errors are not.
-[How it was recorded](docs/art/demo.py).
+There is nothing to write. It reads the SQL that dbt compiled and the tests that you already have. It connects to nothing, neither to a
+warehouse nor to us. It works with dbt on DuckDB today.
+
+## Two models that everybody writes
+
+Slime Inc. sells slime by the barrel. This is its revenue by day. All three tests of the model pass.
+
+<!-- file: examples/slime/models/revenue_by_day.sql -->
+```sql
+{{ config(materialized='incremental', unique_key='day') }}
+select ordered_at::date as day, sum(amount) as revenue, max(ordered_at) as last_order
+from {{ ref('orders') }}
+where status <> 'cancelled'
+{% if is_incremental() %}
+  and ordered_at > (select max(last_order) from {{ this }})
+{% endif %}
+group by day
+```
+
+<!-- sin: examples/slime check revenue_by_day -->
+```text
+  107,410 times something happens between two runs. Is the table then what a full refresh gives?
+    ✓ nothing happens
+    ? the first rows arrive: rows are missing
+    ✗ a row arrives with a newer ordered_at: rows are out of date
+        raw.orders      order_id 1  amount 1.00  status paid  ordered_at 2026-03-01 10:00:00  updated_at 2026-03-01 10:00:00
+      dbt run, then another row arrives in raw.orders: order_id 2, amount 2.50, status shipped, ordered_at 2026-03-01 23:30:00, updated_at 2026-03-01 23:30:00, dbt run
+      → revenue_by_day  day 2026-03-01  revenue 2.50  last_order 2026-03-01 23:30:00
+      → full refresh    day 2026-03-01  revenue 3.50  last_order 2026-03-01 23:30:00
+```
+
+One order in the morning, one in the evening, and the second run throws the morning away. No test says so,
+because nobody writes a test for the second run. The question above it is a second mistake: if the table is
+empty on the first day, it stays empty.
+
+And this is its revenue by country. Its tests pass as well.
+
+<!-- file: examples/slime/models/revenue_by_country.sql -->
+```sql
+select c.country, sum(o.amount) as revenue, sum(b.litres) as litres
+from {{ ref('orders') }} o
+join {{ source('raw', 'barrels') }} b on b.order_id = o.order_id
+join {{ source('raw', 'customers') }} c on c.customer_id = o.customer_id
+where o.status <> 'cancelled'
+group by c.country
+```
+
+<!-- sin: examples/slime check revenue_by_country -->
+```text
+  ? revenue never counts a row of raw.orders twice
+      an ordinary day, then the same row arrives in raw.barrels once more
+        raw.orders          order_id 1  customer_id 1  amount 1.00  status paid  updated_at 2026-03-01 10:00:00
+        raw.barrels         order_id 1  litres 1
+                            order_id 1  litres 1
+        raw.customers       customer_id 1  country a
+      → revenue_by_country  country a  revenue 2.00  litres 2
+      would hold if raw.barrels.order_id is never there twice
+```
+
+An ordinary day has one row in each table, and one step later there are two barrels. The order is paid twice.
+The last line is what somebody would have to promise. Nobody can, because people do buy two barrels. So the SQL
+is wrong.
 
 ## How it works
 
 <table>
   <tr>
-    <td align="center" width="33%"><img width="170" src="docs/assets/agent.png" alt="A purple octopus with a wild look writes with three pencils at once and holds up a sheet that says .each."></td>
-    <td align="center" width="33%"><img width="170" src="docs/assets/null-nope.png" alt="A green mutant with a mop gives a paper back. It is stamped NOPE."></td>
+    <td align="center" width="33%"><img width="170" src="docs/assets/agent.png" alt="A purple octopus with a wild look writes with three pencils at once and holds up a sheet."></td>
     <td align="center" width="33%"><img width="157" src="docs/assets/duck.png" alt="A rubber duck with three eyes swims in slime and holds a sheet in its beak. It says SQL."></td>
+    <td align="center" width="33%"><img width="170" src="docs/assets/null-nope.png" alt="A green mutant with a mop gives a paper back. It is stamped NOPE."></td>
   </tr>
   <tr>
-    <td valign="top"><b>1. Your agent describes the data.</b> What one row is, what a number means, and what to do when something is missing. No joins, no <code>group by</code>.</td>
-    <td valign="top"><b>2. The compiler reads it, so you do not have to.</b> Would a number count something twice, mix units or lose rows? Then it says no, why, and how to fix it.</td>
-    <td valign="top"><b>3. Plain SQL comes out.</b> For DuckDB or ClickHouse. You run it where you run SQL today. No server, no new engine, and nothing connects to your warehouse.</td>
+    <td valign="top"><b>1. You or your agent write dbt models.</b> As always. <code>dbt build</code> checks them on the rows of today.</td>
+    <td valign="top"><b>2. The duck runs them on the rows of tomorrow.</b> It starts with one row in each table. Then a row arrives, changes or goes away, step by step, as your tests allow. DuckDB runs your SQL on 60,000 of these databases at once, in a few seconds.</td>
+    <td valign="top"><b>3. You see what breaks.</b> A test that fails, a number that depends on the order of the rows, an amount that counts twice, a table that a later run spoils. Each with as few rows as the duck could find.</td>
   </tr>
 </table>
 
-One thing is left for you, because no machine can know it: whether `revenue = sum(eur)` is what you
-call revenue. That is one line per number, not eighty lines of joins. When your agent picks a limit or a
-date, it has to write down why, and `sin decisions` prints all of that on one page.
+That is formal verification for SQL, of the bounded kind. Heresy is a model checker in the spirit of TLA+: it picks values
+from your SQL and visits every state that a few steps lead to with them, and a sample of those that are further, instead of a few that somebody
+thought of. TLC does that with a specification in TLA+. Here the specification is your tests, so it is TLA+ for dbt, without the TLA+. `sin` prints the bound with every model:
+`all that are within 2 steps of an ordinary day`. [What the states, the steps and the values are](docs/how-it-works.md)
 
-## Who notices?
-
-We made 20 mistakes in the same small project, one at a time: in SQL, in dbt and in Heresy.
-
-![20 mistakes as 20 little monsters in three rows. In the row of SQL all 20 grin and walk away. In the row of dbt with its 43 tests 6 are stuck in green slime and 14 walk away. In the row of Heresy, which has no test, 18 are stuck and 2 walk away.](docs/assets/caught.png)
-
-We picked these 20 ourselves. So we tried two more things:
-
-<!-- trials -->
-| | dbt | Heresy |
-| --- | ---: | ---: |
-| 100 real mistakes from public projects: **caught** | at most 21 | at least 34 |
-| 48 new reports written by AI: **wrong** without a warning | 16 | 12 |
-
-16 and 12 are too close to prove anything. [How we tested](bench/README.md)
-
-dbt tests are often forgotten, and they need a real database. `sin check` needs no tests and no database,
-so the answer is there at once. One changed line in a project of 900 models:
-
-![Bars for the time until the answer is there. Heresy with sin check takes 0.08 seconds, and a purple octopus is wide awake. dbt 2.0 with dbt build --select takes 2.5 seconds, and the octopus is asleep. dbt 1.12 takes 4.8 seconds, and it snores.](docs/assets/speed.png)
-
-## Meet NULL
-
-<img align="right" width="170" src="docs/assets/null.png" alt="NULL, a lumpy green mutant with one big and one small eye, gives a thumbs up.">
-
-NULL was a data janitor. One night there was a wet floor, a `LEFT JOIN` and an open barrel of
-undocumented SQL. What climbed out was green, furious and allergic to wrong numbers. NULL now reads
-every program before it becomes SQL. Somebody has to.
+| | It means |
+| :-: | --- |
+| ✓ | It holds in every database that was tried. |
+| ✗ | It breaks, and `sin` knows nothing that you could promise to prevent it. The SQL is wrong, or the test is. |
+| ? | It breaks if something happens that no test rules out. If it can happen, the SQL is wrong. If it cannot, write that down as a test, and dbt watches it from now on. |
+| ≠ | Two versions give different rows. |
+| · | Good to know. |
+| - | Not checked, and why. |
 
 ## Quick start
 
-Slime Inc. sells slime by the barrel. Its data looks like yours: one order was exported twice, one
-customer is in no table, and one dollar rate has not arrived yet.
-
-You need [Rust](https://rustup.rs) 1.88 or later and [DuckDB](https://duckdb.org) 2.0 or later.
+You need [Rust](https://rustup.rs) 1.88 or later, [DuckDB](https://duckdb.org) 2.0 or later, and a dbt
+project that builds on DuckDB, with dbt 1.12 or dbt 2.
 
 ```sh
-git clone https://github.com/fyrr-ai/heresy && cd heresy
-cargo install --path .                # installs one command: sin
-cd examples/slime
-duckdb slime.duckdb < data.sql
+cargo install --git https://github.com/fyrr-ai/heresy     # installs one command: sin
+cd your-dbt-project
+dbt build && dbt docs generate                            # with dbt 2: dbt build && dbt compile --write-catalog
+dbt compile --full-refresh --target-path target/full      # only if you have incremental models
+sin check                                                 # or only one model: sin check revenue_by_day
 ```
 
-First ask in SQL. This is [the query everybody writes](examples/slime/usual.sql):
+No project at hand? Clone this repository and start in [`examples/slime`](examples/slime).
 
-```sh
-duckdb slime.duckdb < usual.sql
+`sin` reads the folder `target`, the CSV files of your seeds, and the columns of files that your SQL names. It opens no network
+connection, and it has no server.
+
+It ends with 2 if something is wrong (✗). A question (?) does not fail the run, unless you say `--strict`. In CI compare
+with your main branch, as [below](#change-it-without-fear): then only what the change has broken counts.
+[All commands and options](docs/reference.md)
+
+## The seven deadly sins of incremental models
+
+A later run should leave the table that a full refresh gives. `sin` tries what can happen between two runs: one
+thing at a time, and two at a time where each of them alone does no harm. You do not have to ask.
+
+| Sin | What it does | When it goes wrong | |
+| --- | --- | --- | :-: |
+| <img width="78" src="docs/assets/sins/gluttony.png" alt="An orange blob with a whole barrel in its mouth."><br>[**Gluttony**](examples/sins/models/gluttony.sql) | Eats all rows again at every run | Nothing happens. Rows are there more than once | ✗ |
+| <img width="78" src="docs/assets/sins/greed.png" alt="A yellow blob holds up two barrels and grins."><br>[**Greed**](examples/sins/models/greed.sql) | Takes a whole day and gives back an hour | A row arrives with a newer date. Rows are out of date | ✗ |
+| <img width="78" src="docs/assets/sins/wrath.png" alt="A red blob with horns, fists and clenched teeth."><br>[**Wrath**](examples/sins/models/wrath.sql) | Never forgives an empty first day: the `max()` of no rows is NULL | The first rows arrive. Rows are missing, for ever | ? |
+| <img width="78" src="docs/assets/sins/lust.png" alt="A pink blob with hearts in its eyes."><br>[**Lust**](examples/sins/models/lust.sql) | Has eyes only for the newest: `>` | A row arrives with the same date as the newest one. Rows are missing | ? |
+| <img width="78" src="docs/assets/sins/sloth.png" alt="A blue puddle that has almost fallen asleep."><br>[**Sloth**](examples/sins/models/sloth.sql) | Does not look back for those who come late | A row arrives late. Rows are missing | ? |
+| <img width="78" src="docs/assets/sins/pride.png" alt="A purple blob with a crown, its eyes closed."><br>[**Pride**](examples/sins/models/pride.sql) | Was right the first time and never looks again | A row changes and gets no newer date. Rows are out of date | ? |
+| <img width="78" src="docs/assets/sins/envy.png" alt="A green blob whose eyes stand on stalks and look at somebody else."><br>[**Envy**](examples/sins/models/envy.sql) | Takes what is in the table of a neighbour, at that moment | A row arrives in the joined table after the rows that need it. Rows are out of date | ? |
+
+The first two go wrong on any ordinary day. The others are questions, because whether a row can come late is
+something that only you know. They are everywhere: of the 27 incremental examples in the documentation of dbt, [14 lose late rows and
+11 stay empty for ever](evidence/patterns.md) if the source was empty at the first run.
+
+Say once, next to the source, what cannot happen, and `sin` stops asking:
+
+```yaml
+sources:
+  - name: raw
+    tables:
+      - name: sales
+        config:
+          meta:
+            heresy: {never: [change, delete], late: 3 days}
 ```
-
-<!-- run: cd examples/slime && duckdb slime.duckdb < data.sql && duckdb slime.duckdb < usual.sql -->
-```text
-┌────────────┬─────────┬────────┬───────────────┬────────┐
-│    day     │ country │ orders │    revenue    │ litres │
-│    date    │ varchar │ int64  │ decimal(38,8) │ int128 │
-├────────────┼─────────┼────────┼───────────────┼────────┤
-│ 2026-10-30 │ CZ      │      4 │  400.00000000 │    500 │
-│ 2026-10-30 │ DE      │      1 │   90.00000000 │    200 │
-│ 2026-10-31 │ CZ      │      1 │          NULL │    100 │
-│ 2026-10-31 │ NULL    │      1 │   40.00000000 │     80 │
-└────────────┴─────────┴────────┴───────────────┴────────┘
-```
-
-On October 30 one customer from CZ bought 250 litres for 100 €. SQL says 4 orders, 400 € and
-500 litres, and it is sure to eight decimal places.
-
-Now ask in Heresy. This is the whole program, next to
-[a description of the five source tables](examples/slime/raw.each):
-
-<!-- file: examples/slime/slime.each -->
-```sql
-days in 'UTC'
-
-each customer is one customer_id in raw.customers
-each rate     is one currency, day in raw.rates
-
-each order is one order_id in raw.orders latest by updated_at {
-  -> customer or missing                 -- no customer? The order still counts
-  -> rate or wait                        -- no rate yet? It waits, and you see that it waits
-  time day
-  counts when status in ('paid', 'shipped') not ('cancelled')
-
-  day     = day(ordered_at)
-  country = customer.country else 'unknown'
-  eur     = amount * rate.eur_per_unit   -- [currency] * [EUR/currency] = [EUR]
-
-  measure orders  = count()
-  measure revenue = sum(eur)
-}
-
-each barrel is one order_id, barrel_no in raw.barrels, part of order {
-  measure litres = sum(litres)
-}
-
-each shelf is one goo, day in raw.stock {
-  time day
-  measure stock = sum(litres) at last day per goo
-}
-
-table mart.daily = orders, revenue, waiting(revenue) as waiting, litres by day, country
-table mart.goo   = stock by goo
-```
-
-```sh
-sin check *.each                      # fine: 5 kinds of rows, 4 numbers, 2 outputs
-sin sql *.each | duckdb slime.duckdb
-```
-
-<!-- mart.daily -->
-| day | country | orders | revenue | waiting | litres | What happened |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| Oct&nbsp;30 | CZ | 1 | 100 | 0 | 250 | Exported twice, two barrels, counted once. |
-| Oct&nbsp;30 | DE | 1 | 90 | 0 | 200 | 100 dollars at the rate of that day. The cancelled order is not here. |
-| Oct&nbsp;31 | CZ | 1 | 0 | 1 | 100 | No dollar rate yet. The order waits, and the table says so. |
-| Oct&nbsp;31 | unknown | 1 | 40 | 0 | 80 | Nobody knows customer 99. The money is real anyway. |
-
-Both files have 44 lines, and 77 lines of SQL come out. You may read them, but you no longer have to.
-`sin` never connects to your warehouse, you run what it prints. For ClickHouse add `--click`.
-
-## Let your agent sin
-
-An agent writes wrong SQL exactly as fast as right SQL. It repairs it the same way:
-
-```text
-you    Why has our revenue doubled?
-agent  You're absolutely right! I joined the payments twice. Fixed!
-you    Now it is zero.
-agent  You're absolutely right!
-```
-
-Here it may sin as much as it likes. The compiler catches what it can, says why, and waits for the next
-try. You only see what is left. Paste this:
-
-```text
-Write my data transformations in Heresy instead of SQL. First read
-https://raw.githubusercontent.com/fyrr-ai/heresy/main/docs/guide.md, it
-teaches the language. Run `sin check` after every edit. When it refuses, read
-`why` and `fix` and repair the cause. When it wants a reason and I gave you
-none, ask me and do not make one up. When you change something that exists,
-show me what `sin same` says.
-```
-
-## The seven deadly sins of SQL
-
-SQL commits every one of them without a word. Heresy refuses every one of them and tells you why.
-
-<!-- sins -->
-| Sin | What it did | SQL says | The truth | Why Heresy says no |
-| --- | --- | ---: | ---: | --- |
-| <img width="78" src="docs/assets/sins/gluttony.png" alt="An orange blob with a whole barrel in its mouth."><br>[**Gluttony**](examples/sins/gluttony.each) | Served the order again with every barrel | [200 €](examples/sins/gluttony.sql) | 100 € | the sum would count it once for every `barrel` |
-| <img width="78" src="docs/assets/sins/lust.png" alt="A pink blob with hearts in its eyes."><br>[**Lust**](examples/sins/lust.each) | Put euros and dollars into one bed | [200](examples/sins/lust.sql) | 200 what? | 10 dollars and 10 crowns are not 20 of anything |
-| <img width="78" src="docs/assets/sins/greed.png" alt="A yellow blob holds up two barrels and grins."><br>[**Greed**](examples/sins/greed.each) | Added up the stock of two days | [20 barrels](examples/sins/greed.sql) | 10 barrels | a sum over several days counts the same pieces again |
-| <img width="78" src="docs/assets/sins/sloth.png" alt="A blue puddle that has almost fallen asleep."><br>[**Sloth**](examples/sins/sloth.each) | Joined left and never asked who has no partner | [1 order](examples/sins/sloth.sql) | 1 or 2, ask | a row without a partner would silently fail the condition |
-| <img width="78" src="docs/assets/sins/wrath.png" alt="A red blob with horns, fists and clenched teeth."><br>[**Wrath**](examples/sins/wrath.each) | Took the average of averages | [5.50 €/l](examples/sins/wrath.sql) | 1.01 €/l | a day with one order would weigh as much as a day with a thousand |
-| <img width="78" src="docs/assets/sins/envy.png" alt="A green blob whose eyes stand on stalks and look at somebody else."><br>[**Envy**](examples/sins/envy.each) | Divided by rows that belong to somebody else | [50 €](examples/sins/envy.sql) | 100 € | the two numbers are made of different rows |
-| <img width="78" src="docs/assets/sins/pride.png" alt="A purple blob with a crown, its eyes closed."><br>[**Pride**](examples/sins/pride.each) | Published a number that was not finished | [100 €](examples/sins/pride.sql) | nobody knows yet | a number that is not complete yet looks like any other number |
-
-NULL is rude but helpful. Every refusal says where, why and how to fix it:
-
-<!-- run 1: cd examples/sins && sin check gluttony.each -->
-```text
-error[repeated]: this contains a value of `order`, and one `order` has many `barrel`
-  gluttony.each:7:25
-  |   measure revenue = sum(order.eur)
-  |                         ^^^^^^^^^
-  why: the sum would count it once for every `barrel`
-  fix: if it is an amount of the order: define the number in `each order`
-  fix: if it is a price or a rate: say so where it is described, for example `[EUR/piece]`
-  fix: if every barrel has it in full: `[EUR/barrel]`
-```
-
-## How does it know?
-
-<img align="right" width="157" src="docs/assets/rat.png" alt="A shabby rat with a torn ear holds a sheet that says ON. Somebody has bitten off a corner.">
-
-Nobody writes a join or a `group by` here, so nobody can write a wrong one. The compiler follows
-three things through the whole program, the way other compilers follow types:
-
-- **Keys.** A link leads to one partner, found by its whole key. It cannot multiply rows,
-  and there is no `ON` that a rat could eat.
-- **Units.** `[currency] * [EUR/currency] = [EUR]`. Euros never meet dollars in a sum, and a stock
-  level never adds up over days.
-- **Gaps.** A row without its partner is `missing` or has to `wait`. You say which. The row is never
-  dropped, and the table has to show what waits.
-
-`sin describe *.each` prints what it knows: every name with its type, its unit and how it adds up.
-`sin contract mart.daily *.each` prints what one table means and what it is made of.
-
-## Do not trust the source either
-
-<img align="right" width="134" src="docs/assets/source.png" alt="Slime runs out of a rusty pipe. Two eyes look out of the dark behind it.">
-
-You never know what lives in a source. Every line of a `source` is a promise, and one key that comes
-twice ruins the best program. `sin deploy` prints a script that first asks the sources whether they
-keep their promises, then builds every table aside, and only then puts them in place:
-
-```sh
-sin deploy *.each | duckdb -bail slime.duckdb | tail -8
-```
-
-<!-- run: cd examples/slime && duckdb slime.duckdb < data.sql && sin deploy *.each | duckdb -bail slime.duckdb | tail -8 -->
-```text
-┌───────────────────────────────────────────────────┐
-│                       says                        │
-│                      varchar                      │
-├───────────────────────────────────────────────────┤
-│ mart.daily: 4 rows, from 2026-10-30 to 2026-10-31 │
-│ mart.goo: 1 rows                                  │
-│   1 of 5 rows of order do not count               │
-└───────────────────────────────────────────────────┘
-```
-
-The last thing it prints is a first look at the new tables. It also says in how many rows a column is
-empty and, from ten rows up, which condition no row meets. Read it before somebody uses the tables.
-
-Now let a source lie. Customer 1 is suddenly there twice:
-
-```sh
-duckdb slime.duckdb "insert into raw.customers values (1, 'DE')"
-sin deploy *.each | duckdb -bail slime.duckdb > /dev/null
-```
-
-<!-- run 1: cd examples/slime && duckdb slime.duckdb < data.sql && sin deploy *.each | duckdb -bail slime.duckdb > /dev/null && duckdb slime.duckdb "insert into raw.customers values (1, 'DE')" && sin deploy *.each | duckdb -bail slime.duckdb > /dev/null -->
-```text
-Invalid Input Error: raw.customers has several rows for one customer
-```
-
-The script stopped, and everybody still reads the old `mart.daily`. Without the question DE would
-have made 190 € on October 30 instead of 90 €.
 
 ## Change it without fear
 
 <img align="right" width="170" src="docs/assets/null-proof.png" alt="NULL wears round glasses and raises one finger.">
 
-Will the numbers move? That is a question for a proof, not for a prayer.
+Your agent changed one line. See what else it moved.
+
+You ask for the tax in `orders`. The agent adds it, and tidies up the line below as well:
+
+```diff
+-select order_id, customer_id, amount, status, ordered_at
++select order_id, customer_id, amount, amount * 0.21 as tax, status, ordered_at
+ from {{ source('raw', 'orders') }}
+-qualify row_number() over (partition by order_id order by updated_at desc) = 1
++qualify row_number() over (partition by order_id order by updated_at) = 1
+```
+
+Give `sin` the `target` folder of the version before, and say what the change is meant to move:
 
 ```sh
-cp -r ../slime ../before              # then change something in slime.each
-sin same ../before/*.each to *.each
+sin check --against ../main/target --only orders.tax
 ```
 
-<!-- same -->
-| You change | `sin same` says |
-| --- | --- |
-| `sum(eur)` to `sum(eur) where not (status = 'cancelled')` | the same numbers, proven for every database that keeps the promises |
-| the order of a list, or a formula into two steps | the same by definition |
-| `in ('paid', 'shipped') not ('cancelled')` to `in ('shipped') not ('paid', 'cancelled')` | other numbers, and the smallest data that shows it: |
-
+<!-- test: tax -->
 ```text
-other numbers in mart.daily
-for example
-    raw.orders  ordered_at 2026-03-10 12:00 · currency EUR · amount 100 · status paid
-    mart.daily  2026-03-10, unknown: orders 1 · revenue 0 · waiting 1 · litres 0 → no row
+  ✗ other values in customer_id, amount, status, ordered_at than before, and nobody said so
+      an ordinary day, then another row arrives in raw.orders: customer_id 2, amount 2.50, status paid, ordered_at 2026-03-01 23:30:00, updated_at 2026-03-01 23:30:00
+        raw.orders     order_id 1  customer_id 1  amount 1.00  status cancelled  ordered_at 2026-03-01 10:00:00  updated_at 2026-03-01 10:00:00
+                       order_id 1  customer_id 2  amount 2.50  status paid  ordered_at 2026-03-01 23:30:00  updated_at 2026-03-01 23:30:00
+      → orders         order_id 1  customer_id 1  amount 1.00  tax 0.2100  status cancelled  ordered_at 2026-03-01 10:00:00
+      → orders before  order_id 1  customer_id 2  amount 2.50  status paid  ordered_at 2026-03-01 23:30:00
 ```
 
-One order is enough to see what broke. For the proof you need [Z3](https://github.com/Z3Prover/z3). The
-example comes from thousands of tiny databases that `sin` makes up and runs in your local `duckdb`. If
-neither decides it, you read `tried and not proven`. The command ends with 0 if it is proven, with 1 if it
-was only tried and with 2 if the numbers move, so it fits into CI. `sin review` prints the same for a pull
-request: the sentences that changed and what they do.
+It also follows the change into every model behind it, and says of each one what moves and what does not.
+A change that moves nothing but `orders.tax` ends with 0.
 
 ## Let two agents sin
 
 <img align="right" width="240" src="docs/assets/authors.png" alt="A purple and an orange octopus each hold up a page of their own. A wall stands between them.">
 
-The compiler does not know what you meant. One agent counts a sale on the day of the order, another one
-on the day of its last change, and both programs compile. So give the task to two agents from different
-makers. Neither sees the work of the other one, and both get the same names for tables and columns. Then
-compare:
+No tool knows what you meant. If you say revenue and mean it without returns, every test can pass. So give
+the request to two agents from different makers. Neither sees the work of the other one. Then compare:
 
-```sh
-sin same one/*.each to other/*.each
-```
-
-<!-- run 2: cp -r examples/slime one && cp -r examples/slime other && sed -i.bak 's/day(ordered_at)/day(updated_at)/' other/slime.each && sin same one/*.each to other/*.each -->
+<!-- sin: examples/slime same revenue_by_country revenue_by_country_2 -->
 ```text
-other numbers in mart.daily
-for example
-    raw.orders  ordered_at 2026-03-10 12:00 · currency EUR · amount 100 · status paid · updated_at 2026-04-22 08:00
-    mart.daily  2026-03-10, unknown: orders 1 · revenue 0 · waiting 1 · litres 0 → no row
-                2026-04-22, unknown: no row → orders 1 · revenue 0 · waiting 1 · litres 0
+  ≠ other values in revenue than revenue_by_country_2
+      an ordinary day, then the same row arrives in raw.barrels once more
+        raw.orders            order_id 1  customer_id 1  amount 1.00  status paid  updated_at 2026-03-01 10:00:00
+        raw.barrels           order_id 1  litres 1
+                              order_id 1  litres 1
+        raw.customers         customer_id 1  country a
+      → revenue_by_country    country a  revenue 2.00  litres 2
+      → revenue_by_country_2  country a  revenue 1.00  litres 2
 ```
 
-Does this order belong to March or to April? You need no SQL to answer that.
+You need no SQL to say which one is right. With `--yaml` the same rows come out as a unit test of dbt, with both
+answers. Take away the `#` in front of the right one, and it is a test for ever.
+[How to do it, and what it brings](docs/two-agents.md)
 
-We tried it with five AI models. Wrong programs were noticed 30 times out of 36. Right ones were questioned
-30 times out of 444. [How we counted](bench/README.md#two-authors)
+## Would your tests notice?
 
-## The whole language on one page
+`sin mutate` plants mistakes into a model, one at a time: `max` instead of `sum`, `<` instead of `<=`, a
+condition that is gone. It shows those that change the result and, in most of the databases, break no test.
 
-[tour.each](examples/tour/tour.each) compiles, and `sin test` replays the example at its end. The details
-are in [the reference](docs/reference.md), and agents learn from [the guide](docs/guide.md).
-
-<details>
-<summary>Show the page</summary>
-
-<!-- file: examples/tour/tour.each -->
-```sql
--- The whole language on one page. It compiles.
-days in 'Europe/Prague'                       -- whose calendar turns moments into days
-
--- 1. What other systems write. Every line is a promise.
-source raw.orders {
-  order_id     int
-  customer_id  int
-  seller_id    int or null means none         -- without `or null` a value is promised
-  ordered_at   time                           -- a moment, in UTC
-  currency     text
-  amount       decimal [currency]             -- a unit: [EUR], or the column that names it
-  status       state in ('paid', 'shipped', 'cancelled')                  -- a closed list
-  note         text or '' means none          -- an empty text is no text
-  updated_at   time
-  ignores is_gift because 'somebody paid for the gift as well'   -- it marks rows: use it or say why not
-}
-source raw.barrels { order_id int  barrel_no int  goo text  litres int [litre] }
-source raw.people  { person_id int  country text  updated_at time }
-source raw.rates   { currency text  day date  eur_per_unit decimal [EUR/currency] }
-source raw.stock   { goo text  day date  litres int [litre] at day }      -- a level, not a flow
-
--- 2. What one row is. There are no joins: a link leads to one partner, found by its key.
-each person is one person_id in raw.people latest by updated_at           -- the newest version
-each rate   is one currency, day in raw.rates
-
-each order is one order_id in raw.orders latest by updated_at {
-  -- And if there is none? The row still counts (missing) or it waits (wait).
-  -- If you say nothing, there must be one.
-  customer -> person(customer_id) or missing
-  seller   -> person(seller_id) or missing
-  -> rate or wait
-
-  time day                                    -- the day it counts on
-  counts when status in ('paid', 'shipped') not ('cancelled')
-
-  day     = day(ordered_at)                   -- values of one row, written like in SQL
-  country = customer.country else 'unknown'   -- `else` stands for the missing partner
-  eur     = amount * rate.eur_per_unit        -- [currency] * [EUR/currency] = [EUR]
-  since 2026-11-01 eur = amount * rate.eur_per_unit * 0.9      -- another rule from that day on
-    because 'the bank keeps a tenth since November' not 'our prices went down'  -- who picks a number says why
-  volume  = sum(barrel.litres)                -- from its many rows
-  first   = min(day) per customer_id          -- among its siblings: next, previous, rank ...
-  require amount >= 0 'nobody gets paid for taking our slime'
-
-  measure orders    = count()                 -- a number over many rows
-  measure revenue   = sum(eur)
-  measure newcomers = count(distinct customer_id) where day = first
-}
-
-each barrel is one order_id, barrel_no in raw.barrels, part of order {    -- counts with its order
-  share = order.eur split by litres           -- its part of the money
-  measure litres_sold = sum(litres)
-  measure goo_revenue = sum(share)            -- sum(order.eur) would be gluttony
-}
-
-each shelf is one goo, day in raw.stock {
-  time day
-  measure stock = sum(litres) at last day per goo             -- a level never adds up over days
-}
-
--- 3. What a number means when it is made of others. It is divided last, so it is right for
---    a day and for a year. `complete`: empty as long as something waits.
-measure average_order = complete(revenue / orders)
-
--- 4. Who wants to see it.
-table mart.months = orders, revenue, waiting(revenue) as waiting, average_order by month, country
-table mart.goo    = complete(goo_revenue) as revenue by month, goo when litres_sold > 100
-  because 'below 100 litres a month it is only a leak'
-table mart.pace   = running(complete(revenue)) per month as so_far by day
-table mart.orders = *, seller.country else '?' as seller_country of each order  -- rows, not groups
-panel 'Stock'     = stock by day, goo
-alert 'Rates are late' = waiting(revenue) as waiting by day when waiting(revenue) > 20
-  because 'up to 20 orders a day wait for the evening rates'
-
--- 5. What you agreed on. `sin test` replays it for ever.
-example 'an order without a rate waits' {
-  given raw.orders  order_id 1, customer_id 1, currency 'USD', amount 10, status 'paid',
-                    ordered_at '2026-10-31 12:00', updated_at '2026-10-31 12:00'
-  then  mart.months  month 2026-10-01, country 'unknown', orders 1, revenue 0, waiting 1
-}
+<!-- sin: examples/slime mutate revenue_by_day -->
+```text
+  ? nobody notices 6
+    6 of them would show here
+        orders          order_id 1  customer_id 1  amount 1.00  status paid  ordered_at 2026-03-01 10:00:00
+                        order_id 2  customer_id 1  amount 2.50  status cancelled  ordered_at 2026-03-01 10:00:00
+                        order_id 3  customer_id 1  amount 2.50  status paid  ordered_at 2026-03-01 23:30:00
+      → revenue_by_day  day 2026-03-01  revenue 3.50  last_order 2026-03-01 23:30:00
+        line 2: `max(amount)` instead of `sum(amount)`
+        line 2: `avg(amount)` instead of `sum(amount)`
+        line 2: `min(ordered_at)` instead of `max(ordered_at)`
+        line 4: `true` instead of `status <> 'cancelled'`
+        line 4: `status = 'cancelled'` instead of `status <> 'cancelled'`
+        line 4: `status <> 'cancelledx'` instead of `status <> 'cancelled'`
 ```
 
-</details>
+Three rows show all six. `sin mutate --yaml` prints them as a unit test of dbt. Read whether the
+numbers in it are right, that is the only part that no machine can do.
+
+## Tell your agent
+
+<img align="right" width="134" src="docs/assets/null.png" alt="NULL, a lumpy green mutant with one big and one small eye, gives a thumbs up.">
+
+```text
+You    Why has our revenue doubled?
+Agent  You're absolutely right! I joined the payments twice. Fixed!
+You    Now it is zero.
+Agent  You're absolutely right!
+```
+
+Paste this into its instructions:
+
+```text
+After every change to a dbt model run `dbt build`, `dbt docs generate` (with dbt 2
+`dbt compile --write-catalog`), `dbt compile --full-refresh --target-path target/full` and
+`sin check --against <target folder of main> --only <what you were asked to change>`.
+Repair the SQL of everything marked ✗. For everything marked ? decide whether it can
+happen. If it can, repair the SQL. If it cannot, add the test that rules it out. If you
+do not know, ask me, and show me the rows that `sin` printed. Never weaken a test.
+```
+
+## Can you trust it?
+
+A checker that is wrong is worse than none. So we did our best to prove that `sin` is wrong, by [rules](evidence/RULES.md) that we wrote down before:
+
+| | |
+| --- | --- |
+| **dbt has to agree** | The real dbt builds 2,366 databases of `sin`, runs the tests, and runs once more after something has happened. Every table is the one that `sin` predicted. |
+| **TLC has to agree** | We described ten ways to load a table in TLA+, by hand. We asked TLC and `sin` 76 questions about what they survive, and got the same answers. |
+| **A slow and simple program has to agree** | It shares no code with `sin` and tries one small database after the other. In 600 pairs of queries, written by lot, it found nothing that `sin` had missed. |
+| **Old mistakes have to show** | 26 bug fixes of public projects, before and after. `sin` found 14 at the first try. Now it finds all of them, but now it has seen them. |
+| **Strange projects have to make sense** | 80 public dbt projects, and 40 of them only once, at the end. There `sin` shows 15 ✗ in 392 models. Two readers say that 10 of them can happen and 2 cannot, and disagree about 3. |
+| **A change has to show** | We changed one thing in one model, and 61 times that moved a table. `sin` shows 58 of these changes and could not check 3. The tests of the projects noticed 6: they fail only if a promise is broken. |
+| **Strangers tried to break it** | Three AI models of three makers, with one order: prove that it is wrong. In the third round 68 of 202 answers were. In the sixth, with two of the three, it was 28 of 211. After each round we repaired it. |
+
+[How we did it, all numbers, and what they do not show](evidence/README.md)
+
+If no row of any database gets past a `when`, an `if` or a `filter` in your SQL, the report names the line. So you also know where nobody has looked.
 
 ## What it cannot do
 
@@ -433,55 +294,41 @@ example 'an order without a rate waits' {
 
 NULL has not mopped here yet.
 
-- **It is an experiment.** The language will change, and your files will have to follow. Pin a commit.
-- **It is not proven that agents make fewer mistakes with it.** [We tried](#who-notices), and the difference
-  was too small to tell.
-- **It has no engine.** It prints scripts, and you run them with what you have: cron, dbt, Dagster, a
-  very patient intern. The scripts build every table whole. `sin refresh` loads only what is new, but it is
-  made for tests: it writes into a local DuckDB file or ClickHouse folder.
-- **It speaks two dialects.** DuckDB and ClickHouse. Postgres, Snowflake, BigQuery and Databricks do
-  not work yet. [What a new one needs](CONTRIBUTING.md#a-new-database)
-- **It trusts you where it has to.** `sin check --trust` lists what no row could ever refute.
-- **It does not know your business.** Call cancelled orders revenue, and it adds them up in perfect
-  euros. It asks why the limit is 100, but it cannot tell whether the answer is true.
-- **It does not know all of SQL.** What it cannot say goes in as plain SQL, with the columns that it
-  promises and a reason: `from sql"""..."""`. There the compiler sees less, and agents do it a lot: 44 of the 48
-  programs in our test had such a piece.
+- **It is bounded.** `✓` means: in all of these databases. It is no proof for tables of any size. Most mistakes show in a
+  small example, and TLC and Alloy live from the same bargain. [What ✓ does not say](docs/how-it-works.md#what--does-not-say)
+- **It does not know what you meant.** It finds SQL that contradicts your tests, its own full refresh, or itself.
+  A number that is wrong on every day and in every run looks right. For that you need
+  [a second author](#let-two-agents-sin).
+- **It speaks DuckDB.** A project for Snowflake, Databricks or BigQuery has to build on DuckDB first, and `sin` says nothing about
+  what another engine does differently. Translating the SQL on the way is the next big thing to do.
+- **It leaves some models out, and says so:** Python models, SQL that gives another result each time, and the later runs of
+  microbatch models and of incremental strategies of your own. [The list](docs/reference.md#what-is-left-out)
+- **It has only been tried on Linux.** It should run on macOS as well. On Windows, use WSL.
+- **It is young.** Tell us [what it got wrong](https://github.com/fyrr-ai/heresy/issues/new?template=confession.yml).
 
 ## Questions
 
-**Is this a joke?** The mutant is. The compiler is not.
+**Is this a joke?** The mutant is. The model checker is not.
 
-**Don't my tests catch this?** Some of it, once the data are in a database and somebody has written the tests.
-How many do you have?
+**Is "model checker" a pun?** It is a checker for models, and it is a model checker. We could not believe our luck either.
+
+**Is that really formal verification?** Of the bounded kind. `sin` proves nothing about tables of any size. It goes through every state within a
+number of steps, as TLC and Alloy do, and prints that number. What a step is, and which values it tries, it takes from your SQL and your tests,
+[by rules that we wrote](docs/how-it-works.md#which-databases-it-tries).
+
+**Is that not what dbt tests are for?** dbt tests look at the rows that you have. `sin` looks at the rows that you
+could have, and at the second run.
+
+**Does it need my data?** No. It makes its own.
+
+**How is it different from …?** Others prove that two queries are equal, find the grain of a query, or plant mistakes into
+dbt models. We know of nobody who goes through what can happen between two runs of an incremental model, and makes up the
+data for it. [Who else does this](docs/prior-art.md)
+
+**What happened to the language?** Heresy was a language that compiled to SQL. It caught 18 of our 20 mistakes, but when AI
+models wrote reports in it, they were wrong nearly as often as in dbt. So we kept what worked, the
+checks, and threw away what did not. The language is in the history of this repository.
 
 **Why is the command called `sin`?** You will type it all day, and `heresy` is exactly twice as long.
 
-**Why do the files end in `.each`?** A program says what *each* order and *each* barrel is.
-
-**Does it replace dbt?** No. dbt runs your models, Heresy writes what is inside. Every table comes out
-as one `select`, so it fits into a model.
-
-**Is my SQL really that bad?** Run [`usual.sql`](examples/slime/usual.sql) again.
-
-**Can I use it in production?** NULL also thought that the barrel was safe.
-
 **Why does the duck have three eyes?** Bad join.
-
-**Why do Snowflake and Databricks leak?** They are innocent, it is the SQL inside. Both names and logos
-are trademarks of their owners, who have nothing to do with this lake.
-
-**What does NULL think about all this?** `NULL`.
-
-## Contributing
-
-<img align="right" width="101" src="docs/assets/bucket.png" alt="A mop stands in a bucket full of slime.">
-
-There is a second mop. Did a wrong number get past NULL? That is the best bug report there is.
-[Confess](https://github.com/fyrr-ai/heresy/issues/new/choose) with the smallest program that shows
-it and the number you expected. New sins are welcome too: one `.each`, one `.sql` and one number that
-makes people nervous. [CONTRIBUTING.md](CONTRIBUTING.md) covers the rest.
-
-## License
-
-[Apache License 2.0](LICENSE). See [NOTICE](NOTICE).

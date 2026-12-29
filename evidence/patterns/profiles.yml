@@ -1,0 +1,4 @@
+patterns:
+  target: here
+  outputs:
+    here: {type: duckdb, path: target/patterns.duckdb, threads: 4}

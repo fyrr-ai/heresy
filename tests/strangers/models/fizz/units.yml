@@ -1,0 +1,16 @@
+unit_tests:
+  - name: due_is_amount_less_paid
+    model: orders_paid
+    given:
+      - input: ref('stg_orders')
+        rows:
+          - {order_id: 1, amount: 100}
+          - {order_id: 2, amount: 40}
+      - input: source('fizz', 'payments')
+        rows:
+          - {payment_id: 1, order_id: 1, amount: 60}
+          - {payment_id: 2, order_id: 1, amount: 30}
+    expect:
+      rows:
+        - {order_id: 1, amount: 100, paid: 90, due: 10}
+        - {order_id: 2, amount: 40, paid: 0, due: 40}

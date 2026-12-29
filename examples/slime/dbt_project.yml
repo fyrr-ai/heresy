@@ -1,0 +1,17 @@
+name: slime
+version: "1.0"
+profile: slime
+# Slime Inc. sells slime by the barrel. Its raw tables are made here, so that there is nothing to load.
+on-run-start:
+  - create schema if not exists raw
+  - create or replace table raw.orders as select * from (values
+      (1, 1, 100.00::decimal(10, 2), 'paid', timestamp '2026-02-01 09:00', timestamp '2026-02-01 09:00'),
+      (1, 1, 100.00, 'shipped', timestamp '2026-02-01 09:00', timestamp '2026-02-02 07:00'),
+      (2, 2, 40.00, 'paid', timestamp '2026-02-02 18:30', timestamp '2026-02-02 18:30'),
+      (3, 1, 25.00, 'cancelled', timestamp '2026-02-02 20:00', timestamp '2026-02-03 08:00'))
+      t(order_id, customer_id, amount, status, ordered_at, updated_at)
+  - create or replace table raw.barrels as select * from (values (1, 1, 200), (1, 2, 50), (2, 1, 80), (3, 1, 60)) t(order_id, barrel_no, litres)
+  - create or replace table raw.customers as select * from (values (1, 'CZ'), (2, 'DE')) t(customer_id, country)
+models:
+  slime:
+    +materialized: table

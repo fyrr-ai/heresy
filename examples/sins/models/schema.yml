@@ -1,0 +1,13 @@
+sources:
+  - name: raw
+    tables:
+      - name: sales
+        columns:
+          - {name: sale_id, data_tests: [unique, not_null]}
+          - {name: customer_id, data_tests: [not_null]}
+          - {name: amount, data_tests: [not_null]}
+          - {name: sold_at, data_tests: [not_null]}
+          - {name: updated_at, data_tests: [not_null]}
+      - name: customers
+        columns:
+          - {name: customer_id, data_tests: [unique, not_null]}

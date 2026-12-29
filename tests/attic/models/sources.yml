@@ -1,0 +1,72 @@
+sources:
+  - name: raw
+    tables:
+      - name: sales
+        columns:
+          - {name: sale_id, data_tests: [unique, not_null]}
+          - {name: customer_id, data_tests: [not_null]}
+          - {name: amount, data_tests: [not_null]}
+          - {name: quantity, data_tests: [not_null]}
+          - {name: rate, data_tests: [not_null]}
+          - {name: currency, data_tests: [not_null]}
+          - {name: sold_at, data_tests: [not_null]}
+      - name: customers
+        columns:
+          - {name: customer_id, data_tests: [unique, not_null]}
+      - name: lines
+        data_tests:
+          - unique_combination_of_columns: {arguments: {combination_of_columns: [sale_id, line_no]}}
+        columns:
+          - {name: sale_id, data_tests: [not_null]}
+          - {name: line_no, data_tests: [not_null]}
+          - {name: litres, data_tests: [not_null]}
+      - name: events
+      - name: changes
+        columns:
+          - {name: order_id, data_tests: [not_null]}
+          - {name: qty, data_tests: [not_null]}
+          - {name: updated_at, data_tests: [not_null]}
+      - name: deliveries
+      - name: switches
+        columns:
+          - {name: switch_id, data_tests: [unique, not_null]}
+      - name: rates
+      - name: forms
+        columns:
+          - {name: form_id, data_tests: [unique, not_null]}
+      - name: noisy
+        columns:
+          - {name: id, data_tests: [unique, not_null]}
+          - {name: val, data_tests: [{not_null: {config: {error_if: "> 5", warn_if: "> 5"}}}]}
+      - name: parcels
+        columns:
+          - {name: parcel_id, data_tests: [unique, not_null]}
+      - name: odd
+        identifier: "Odd Names"
+        quoting: {identifier: true}
+      - name: jars
+        columns:
+          - {name: jar_id, data_tests: [unique, not_null]}
+          - {name: shelf, data_tests: [not_null]}
+          - {name: litres, data_tests: [not_null]}
+          - {name: gone, data_tests: [not_null]}
+          - {name: moved_at, data_tests: [not_null]}
+      - name: kegs
+        columns:
+          - {name: keg_id, data_tests: [unique]}
+      - name: members
+      - name: readings
+        columns:
+          - {name: reading_id, data_tests: [unique, not_null]}
+      - name: stays
+      - name: cooks
+        columns:
+          - {name: cook_id, data_tests: [unique, not_null]}
+          - {name: state, data_tests: [not_null, accepted_values: {arguments: {values: [hired, resting, gone]}}]}
+  - name: raw_too
+    schema: raw
+    tables:
+      - name: all_kegs
+        identifier: kegs
+        columns:
+          - {name: size, data_tests: [not_null]}

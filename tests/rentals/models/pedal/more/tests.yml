@@ -1,0 +1,28 @@
+models:
+  - name: o_days_alias
+    columns: [{name: started_at, data_tests: [unique]}]
+  - name: o_rentals_with_bikes
+    data_tests: [{same_count_as: {arguments: {other: "source('pedal', 'rentals')"}}}]
+    columns: [{name: rental_id, data_tests: [unique]}]
+  - name: o_refunded_once
+    columns: [{name: rental_id, data_tests: [{unique: {config: {where: "state = 'refunded'"}}}]}]
+  - name: o_warn_only
+    columns: [{name: promo_code, data_tests: [{not_null: {config: {severity: warn}}}]}]
+  - name: o_stg_rentals
+    columns:
+      - {name: fee, data_tests: [{not_null: {config: {where: "status = 'done'"}}}]}
+      - {name: status, data_tests: [{accepted_values: {arguments: {values: [open, done]}}}]}
+  - name: o_gross
+    columns: [{name: gross, data_tests: [not_null]}]
+  - name: o_gross_done
+    columns: [{name: gross, data_tests: [not_null]}]
+  - name: n_ranks_promised
+    columns: [{name: station_id, data_tests: [unique]}, {name: place, data_tests: [unique]}]
+  - name: n_three_plain
+    columns: [{name: avg_fee, data_tests: [not_null]}]
+  - name: n_cols_60
+    columns: [{name: rental_id, data_tests: [unique]}]
+  - name: n_cols_120
+    columns: [{name: rental_id, data_tests: [unique]}]
+  - name: o_fees_with_vat_one
+    columns: [{name: rental_id, data_tests: [unique]}]

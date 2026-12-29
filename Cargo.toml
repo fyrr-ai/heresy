@@ -3,25 +3,24 @@ name = "heresy"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
-description = "An experimental language that compiles to SQL: the compiler finds mistakes before the query runs"
+description = "Formal verification for dbt: a model checker that runs your SQL on tens of thousands of small databases, and on what can happen between two runs"
 license = "Apache-2.0"
 repository = "https://github.com/fyrr-ai/heresy"
+keywords = ["dbt", "sql", "model-checking", "mutation-testing", "duckdb"]
+categories = ["command-line-utilities", "development-tools::testing"]
 
 [[bin]]
 name = "sin"
 path = "src/main.rs"
 
 [dependencies]
-serde_json = "1.0.157"
+serde_json = { version = "1", features = ["preserve_order", "unbounded_depth"] }
+
+# the tests run whole projects
+[profile.dev]
+opt-level = 1
 
 [profile.release]
-strip = true
-
-# for work on the compiler: `cargo build --profile quick`
-[profile.quick]
-inherits = "release"
-opt-level = 1
-lto = "off"
-incremental = true
-codegen-units = 32
-strip = false
+lto = true
+codegen-units = 1
+overflow-checks = true # a number that does not fit has to stop the check, and not give a wrong answer

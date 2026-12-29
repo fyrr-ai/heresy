@@ -1,0 +1,26 @@
+name: patterns
+version: "1.0"
+profile: patterns
+on-run-start:
+  - create schema if not exists raw
+  - create or replace table raw.events as select * from (values
+      (1, 1, 'view', 'a', timestamp '2026-02-27 09:00'), (2, 2, 'click', 'b', timestamp '2026-02-28 18:30'))
+      t(event_id, user_id, event_type, payload, event_ts)
+  - create or replace table raw.feed as from raw.events
+  - create or replace table raw.visits as select * from (values (1, 1, date '2026-02-27'), (2, 2, date '2026-02-28')) t(visit_id, user_id, date_day)
+  - create or replace table raw.orders as select * from (values
+      (1, 1, 1, 10.00, date '2026-02-27', timestamp '2026-02-27 09:00', timestamp '2026-02-27 10:00'),
+      (2, 1, 2, 25.50, date '2026-02-28', timestamp '2026-02-28 18:30', timestamp '2026-02-28 19:00'))
+      t(order_id, item_id, customer_id, amount, order_date, updated_at, ingested_at)
+  - create or replace table raw.customers as select * from (values
+      (1, 'Ada', 'new', timestamp '2026-02-27 09:00', timestamp '2026-02-27 10:00'),
+      (2, 'Eve', 'gold', timestamp '2026-02-28 18:30', timestamp '2026-02-28 19:00'))
+      t(id, name, status, updated_at, _loaded_at)
+  - create or replace table raw.staff as select * from (values (1, 'Ada', 'Hill 1', 100), (2, 'Eve', 'Lane 2', 120)) t(id, names, address, salary)
+  - create or replace table raw.customer_orders as select * from (values
+      (1, date '2026-02-01', date '2026-02-27', 3), (2, date '2026-02-02', date '2026-02-28', 1))
+      t(customer_id, first_order, most_recent_order, number_of_orders)
+  - create or replace table raw.customer_payments as select * from (values (1, 30.00), (2, 25.50)) t(customer_id, total_amount)
+models:
+  patterns:
+    +materialized: incremental

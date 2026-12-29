@@ -1,0 +1,13 @@
+name: kiosk
+version: "1.0"
+profile: kiosk
+on-run-start:
+  - create schema if not exists raw
+  - create or replace table raw.sales as select * from (values
+      (1, 1, 10.00, timestamp '2026-02-01 09:00', timestamp '2026-02-01 09:00', timestamp '2026-02-01 10:00'),
+      (2, 2, 25.50, timestamp '2026-02-02 18:30', timestamp '2026-02-03 08:00', timestamp '2026-02-03 10:00'))
+      t(sale_id, customer_id, amount, sold_at, updated_at, loaded_at)
+  - create or replace table raw.customers as select * from (values (1, 'CZ'), (2, 'DE')) t(customer_id, country)
+models:
+  kiosk:
+    +materialized: incremental

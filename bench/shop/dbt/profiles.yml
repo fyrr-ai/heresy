@@ -1,4 +1,0 @@
-slime:
-  target: here
-  outputs:
-    here: {type: duckdb, path: slime.duckdb, schema: mart, threads: 4}

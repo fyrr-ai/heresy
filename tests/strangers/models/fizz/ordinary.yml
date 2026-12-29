@@ -1,0 +1,59 @@
+models:
+  - name: stg_orders
+    columns:
+      - {name: order_id, data_tests: [unique, not_null]}
+      - {name: discount, data_tests: [not_null]}
+  - name: orders_paid
+    columns:
+      - {name: order_id, data_tests: [unique, not_null]}
+      - {name: paid, data_tests: [not_null]}
+      - {name: due, data_tests: [not_null]}
+  - name: order_totals
+    columns: [{name: order_id, data_tests: [unique, not_null]}]
+  - name: customer_value
+    columns: [{name: customer_id, data_tests: [unique, not_null]}]
+  - name: customer_value_right
+    columns: [{name: customer_id, data_tests: [unique, not_null]}, {name: value, data_tests: [not_null]}]
+  - name: first_order
+    columns: [{name: customer_id, data_tests: [unique, not_null]}]
+  - name: net_amount
+    columns: [{name: order_id, data_tests: [unique]}, {name: net, data_tests: [not_null]}]
+  - name: net_amount_right
+    columns: [{name: order_id, data_tests: [unique]}, {name: net, data_tests: [not_null]}]
+  - name: orders_eur
+    columns: [{name: order_id, data_tests: [unique]}, {name: amount_eur, data_tests: [not_null]}]
+  - name: daily_revenue
+    columns: [{name: order_day, data_tests: [unique, not_null]}]
+  - name: daily_revenue_safe
+    columns: [{name: order_day, data_tests: [unique, not_null]}]
+  - name: revenue_by_country
+    columns: [{name: country, data_tests: [unique, not_null]}, {name: revenue, data_tests: [not_null]}]
+  - name: sessions
+    columns: [{name: event_id, data_tests: [unique, not_null]}, {name: session_no, data_tests: [not_null]}]
+  - name: staff_cost
+    columns: [{name: team, data_tests: [unique, not_null]}]
+  - name: plan_revenue
+    columns: [{name: plan, data_tests: [unique]}]
+  - name: refund_rate
+    columns: [{name: order_id, data_tests: [unique]}]
+  - name: product_sales
+    columns: [{name: category, data_tests: [unique]}]
+  - name: paid_in_full
+    columns: [{name: order_id, data_tests: [unique]}]
+  - name: orders_by_month
+    data_tests: [{unique_combination_of_columns: {arguments: {combination_of_columns: [month, status]}}}]
+    columns: [{name: status, data_tests: [{accepted_values: {arguments: {values: [paid, shipped, cancelled]}}}]}]
+  - name: big_spenders
+    columns: [{name: customer_id, data_tests: [unique]}]
+  - name: shipping_days
+    columns: [{name: days, data_tests: [not_null]}]
+  - name: emails
+    columns: [{name: email, data_tests: [unique, not_null]}]
+  - name: orders_with_country
+    columns: [{name: country, data_tests: [not_null]}]
+  - name: paid_so_far
+    columns: [{name: payment_id, data_tests: [unique]}]
+  - name: paid_so_far_range
+    columns: [{name: payment_id, data_tests: [unique]}]
+  - name: orders_merged
+    columns: [{name: order_id, data_tests: [unique, not_null]}]

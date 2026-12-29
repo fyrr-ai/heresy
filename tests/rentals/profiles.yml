@@ -1,0 +1,4 @@
+rentals:
+  target: here
+  outputs:
+    here: {type: duckdb, path: target/rentals.duckdb, threads: 4}

@@ -1,0 +1,123 @@
+models:
+  - name: o_latest_rental
+    columns: [{name: rider_id, data_tests: [unique, not_null]}]
+  - name: o_station_ranks
+    columns: [{name: station_id, data_tests: [unique]}, {name: place, data_tests: [unique]}]
+  - name: o_station_ranks_fair
+    columns: [{name: station_id, data_tests: [unique]}]
+  - name: o_bike_kinds
+    columns: [{name: station_id, data_tests: [unique]}]
+  - name: o_bike_kinds_sorted
+    columns: [{name: station_id, data_tests: [unique]}]
+  - name: o_first_station
+    columns: [{name: rider_id, data_tests: [unique]}]
+  - name: o_first_station_ok
+    columns: [{name: rider_id, data_tests: [unique]}]
+  - name: o_last_status
+    columns: [{name: rider_id, data_tests: [unique]}]
+  - name: o_paid_vs_billed
+    columns: [{name: station_id, data_tests: [unique]}]
+  - name: o_revenue_distinct
+    columns: [{name: station_id, data_tests: [unique]}]
+  - name: o_fees_with_vat
+    columns: [{name: rental_id, data_tests: [unique]}]
+  - name: o_rental_cost
+    columns: [{name: rental_id, data_tests: [unique]}]
+  - name: o_rider_totals
+    columns: [{name: rider_id, data_tests: [unique, not_null]}, {name: total, data_tests: [not_null]}]
+  - name: o_daily_rentals
+    columns: [{name: day, data_tests: [{unique: {config: {limit: 5}}}]}, {name: revenue, data_tests: [not_null]}]
+  - name: o_done_fees
+    columns: [{name: fee, data_tests: [not_null]}]
+  - name: o_ride_minutes
+    columns: [{name: minutes, data_tests: [not_null]}]
+  - name: o_battery_levels
+    columns: [{name: battery, data_tests: [not_null]}]
+  - name: o_bike_specs
+    columns: [{name: frame_size, data_tests: [{accepted_values: {arguments: {values: [S, M, L]}}}]}]
+  - name: o_rider_emails
+    columns: [{name: email, data_tests: [unique, not_null]}, {name: rider_id, data_tests: [unique]}]
+  - name: o_riders_by_domain
+    columns: [{name: domain, data_tests: [unique, not_null]}]
+  - name: o_active_memberships
+    columns: [{name: rider_id, data_tests: [unique]}]
+  - name: o_membership_days
+    data_tests: [{unique_combination_of_columns: {arguments: {combination_of_columns: [membership_id, day]}}}]
+  - name: o_rentals_enriched
+    columns: [{name: rental_id, data_tests: [unique]}, {name: station_city, data_tests: [not_null]}]
+  - name: o_rider_cities
+    columns: [{name: city, data_tests: [unique, not_null]}]
+  - name: o_revenue_by_month
+    columns: [{name: month, data_tests: [unique, not_null]}, {name: cancelled, data_tests: [not_null]}]
+  - name: o_rental_balance
+    columns: [{name: rental_id, data_tests: [unique, not_null]}, {name: due, data_tests: [not_null]}]
+  - name: o_riders_active
+    columns: [{name: rider_id, data_tests: [unique, not_null]}]
+  - name: o_overdue_rentals
+    columns: [{name: rider_id, data_tests: [{relationships: {arguments: {to: ref('o_riders_active'), field: rider_id}}}]}]
+  - name: o_fee_bands
+    columns: [{name: band, data_tests: [not_null, {accepted_values: {arguments: {values: [short, medium, long]}}}]}]
+  - name: o_first_payment
+    columns: [{name: rental_id, data_tests: [unique]}]
+  - name: o_first_payment_time
+    columns: [{name: rental_id, data_tests: [unique]}]
+  - name: o_payment_methods
+    columns: [{name: rental_id, data_tests: [unique]}]
+  - name: o_walkin_share
+    columns: [{name: station_id, data_tests: [unique]}, {name: walkin_share, data_tests: [not_null, {between: {arguments: {low: 0, high: 1}}}]}]
+  - name: o_rider_station_counts
+    data_tests: [{unique_combination_of_columns: {arguments: {combination_of_columns: [rider_id, station_id]}}}]
+  - name: o_ledger_amounts
+    columns: [{name: amount, data_tests: [not_null]}]
+  - name: o_rider_referrals
+    columns: [{name: rider_id, data_tests: [unique]}, {name: referred, data_tests: [not_null]}]
+  - name: o_payment_summary
+    columns: [{name: rental_id, data_tests: [unique]}, {name: paid, data_tests: [not_null]}]
+  - name: o_kind_revenue
+    columns: [{name: kind, data_tests: [unique, not_null]}]
+  - name: o_rider_ltv
+    columns: [{name: rider_id, data_tests: [unique]}]
+  - name: o_last_ping
+    columns: [{name: bike_id, data_tests: [unique]}]
+  - name: o_calendar
+    columns: [{name: day, data_tests: [unique, not_null]}, {name: revenue, data_tests: [not_null]}]
+  - name: n_scales
+    columns: [{name: w, data_tests: [not_null]}]
+  - name: n_quotes
+    columns: [{name: code, data_tests: [not_null]}]
+  - name: n_types
+    columns: [{name: id, data_tests: [unique]}, {name: is_happy, data_tests: [not_null]}]
+  - name: n_int_div
+    columns: [{name: cents_per_hour, data_tests: [not_null]}]
+  - name: n_bookings
+    columns: [{name: ended_at, data_tests: [at_least_one]}]
+  - name: n_asof
+    columns: [{name: rental_id, data_tests: [unique]}]
+  - name: n_any_value
+    columns: [{name: rider_id, data_tests: [unique]}]
+  - name: n_limit_total
+    columns: [{name: rental_id, data_tests: [unique]}]
+  - name: n_old_open
+    columns: [{name: fee, data_tests: [{not_null: {config: {where: "started_at < current_date - interval 30 day"}}}]}]
+  - name: n_two_nulls
+    columns: [{name: fee, data_tests: [{not_null: {config: {error_if: ">1", warn_if: ">1"}}}]}]
+  - name: n_fail_calc
+    columns: [{name: fee, data_tests: [{none_below_zero: {config: {fail_calc: "sum(below_zero)"}}}]}]
+  - name: n_pairs_seen
+    data_tests: [{unique: {arguments: {column_name: "rider_id || '-' || bike_id"}}}]
+  - name: n_huge_spine
+    columns: [{name: day, data_tests: [unique]}]
+  - name: n_bag_totals
+    columns: [{name: qty, data_tests: [not_null]}]
+  - name: n_plus_only
+    columns:
+      - name: rental_id
+        data_tests: [{unique: {config: {where: "rider_id in (select rider_id from pedal.riders where tier = 'plus')"}}}]
+  - name: n_three_riders
+    columns: [{name: fee_per_rider, data_tests: [not_null]}]
+  - name: n_a_model_with_a_very_long_name_that_goes_on_and_on_until_it_is_longer_than_sixty_three_characters
+    columns: [{name: the_number_of_the_rental_as_it_stands_in_the_raw_table_of_all_the_rentals_of_pedal, data_tests: [unique, not_null]}]
+  - name: n_many_columns
+    columns: [{name: rental_id, data_tests: [unique]}]
+  - name: n_referral_chain
+    columns: [{name: rider_id, data_tests: [unique]}]

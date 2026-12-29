@@ -1,0 +1,34 @@
+sources:
+  - name: fizz
+    tables:
+      - name: prices
+        columns:
+          - {name: product_id, data_tests: [not_null, {unique: {config: {where: "is_current"}}}]}
+          - {name: price, data_tests: [not_null]}
+          - {name: is_current, data_tests: [not_null]}
+      - name: day_rates
+        data_tests:
+          - unique_combination_of_columns: {arguments: {combination_of_columns: [currency, day]}}
+        columns:
+          - {name: currency, data_tests: [not_null]}
+          - {name: day, data_tests: [not_null]}
+          - {name: rate, data_tests: [not_null]}
+models:
+  - name: net_of_discount
+    columns: [{name: net, data_tests: [not_null]}]
+  - name: orders_eur_promised
+    columns: [{name: order_id, data_tests: [unique]}, {name: amount_eur, data_tests: [not_null]}]
+  - name: plan_at_order
+    columns: [{name: order_id, data_tests: [unique]}]
+  - name: countries
+    columns: [{name: country, data_tests: [unique]}]
+  - name: line_keys
+    columns: [{name: line_key, data_tests: [unique]}]
+  - name: chain_of_command
+    columns: [{name: staff_id, data_tests: [unique]}]
+  - name: last_payment
+    columns: [{name: order_id, data_tests: [unique]}]
+  - name: customers_seen
+    columns: [{name: customer_id, data_tests: [unique]}]
+  - name: paid_and_lines
+    columns: [{name: order_id, data_tests: [unique]}]

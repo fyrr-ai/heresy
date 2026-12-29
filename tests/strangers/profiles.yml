@@ -1,0 +1,4 @@
+strangers:
+  target: here
+  outputs:
+    here: {type: duckdb, path: target/strangers.duckdb, threads: 4}

@@ -1,9 +1,0 @@
--- Gluttony: the order is served once with every barrel.
-source raw.orders  { order_id int  day date  eur decimal [EUR] }
-source raw.barrels { order_id int  barrel_no int  litres int [litre] }
-
-each order  is one order_id in raw.orders { time day }
-each barrel is one order_id, barrel_no in raw.barrels, part of order {
-  measure revenue = sum(order.eur)
-}
-table mart.sin = revenue by day

@@ -1,8 +1,0 @@
--- Wrath: the average of averages. Statisticians have been arrested for less.
-source raw.orders { order_id int  day date  eur decimal [EUR]  litres int [litre] }
-
-each order is one order_id in raw.orders {
-  time day
-  measure price = avg(eur / litres)
-}
-table mart.sin = price by day

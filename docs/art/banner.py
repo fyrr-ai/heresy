@@ -8,7 +8,7 @@ from null import null, lamp
 from friends import duck
 
 W, H, S = 640, 260, 4                                             # cells, and pixels per cell
-BARRELS = [((2.0, .5, 1.2), .1, .1, -.25, "red", "databricks", .13), ((.54, .38, 3.0), .22, -.16, .22, "blue", "snowflake", .29)]      # where, how it is turned, and what is in it
+BARRELS = [((2.0, .5, 1.2), .1, .1, -.25, "red", "JOIN", .13), ((.54, .38, 3.0), .22, -.16, .22, "blue", "SQL", .13)]      # where, how it is turned, and what is in it
 NULL_AT, NULL_TURN = (4.75, 0, 0), .3
 DUCK = (-1.5, .02, 4.0)
 rng = np.random.default_rng(7)
@@ -39,8 +39,16 @@ down = np.minimum(view.rays[..., 1], -1e-4); t = -view.eye[1] / down
 x, z = view.eye[0] + view.rays[..., 0] * t, view.eye[2] + view.rays[..., 2] * t
 lake = (z > -6) & (view.rays[..., 1] < 0)
 
-# what is in the barrels: two marks, drawn after simpleicons.org
-LABELS = {name: np.asarray(Image.open(HERE / f"{name}.png")) for name in ("snowflake", "databricks")}
+
+
+def printed(word):
+    """What is in a barrel, in letters as wide as the barrel."""
+    size = font("Anton", 60); box = size.getbbox(word)
+    label = Image.new("1", (box[2] - box[0], box[3] - box[1])); ImageDraw.Draw(label).text((-box[0], -box[1]), word, 1, size)
+    return np.asarray(label)
+
+
+LABELS = {word: printed(word) for word in ("SQL", "JOIN")}
 
 
 def barrel(where, ax, ay, az, colour, name, up):

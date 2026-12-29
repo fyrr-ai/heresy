@@ -1,0 +1,13 @@
+name: sins
+version: "1.0"
+profile: sins
+on-run-start:
+  - create schema if not exists raw
+  - create or replace table raw.sales as select * from (values
+      (1, 1, 10.00::decimal(10, 2), timestamp '2026-10-30 09:00', timestamp '2026-10-30 09:00'),
+      (2, 2, 25.50::decimal(10, 2), timestamp '2026-10-30 18:30', timestamp '2026-10-30 18:30'))
+      t(sale_id, customer_id, amount, sold_at, updated_at)
+  - create or replace table raw.customers as select * from (values (1, 'CZ'), (2, 'DE')) t(customer_id, country)
+models:
+  sins:
+    +materialized: incremental

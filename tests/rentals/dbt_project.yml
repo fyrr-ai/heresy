@@ -1,0 +1,77 @@
+name: rentals
+version: "1.0"
+profile: rentals
+# Two companies that rent bikes. Everything is made up. Their tables are made here, so that there is nothing to load.
+on-run-start:
+  - create schema if not exists pedal
+  - create or replace table pedal.riders as select * from (values
+      (1, 'Ann', 'ann@pedal.test', 'Brno', '60200', date '2025-05-10', 'plus', null::integer),
+      (2, 'Bob', 'bob@pedal.test', 'Plzen', '30100', date '2025-11-20', 'basic', 1),
+      (3, 'Cy', 'cy@pedal.test', 'Brno', '61200', date '2026-01-05', 'basic', 1))
+      t(rider_id, name, email, city, zip, joined_on, tier, referred_by)
+  - create or replace table pedal.stations as select * from (values (1, 'Brno', 'A', 20), (2, 'Plzen', 'B', 10)) t(station_id, city, zone, capacity)
+  - |
+    create or replace table pedal.bikes as select * from (values
+      (1, 'Tern', 'cargo', date '2024-03-01', null::date, '{"frame":{"size":"L"},"gears":8}'),
+      (2, 'Jet', 'city', date '2025-02-01', null, '{"frame":{"size":"M"},"gears":3}'))
+      t(bike_id, model, kind, bought_on, retired_on, specs)
+  - create or replace table pedal.rentals as select * from (values
+      (1, 1, 1, 1, timestamp '2026-02-01 09:00', timestamp '2026-02-01 11:00', 12.00::decimal(10, 2), 'done', 'SPRING', timestamp '2026-02-01 11:00'),
+      (2, 2, 2, 2, timestamp '2026-02-02 10:00', timestamp '2026-02-02 11:10', 4.00, 'done', 'SPRING', timestamp '2026-02-02 11:10'),
+      (3, 1, 2, 1, timestamp '2026-02-03 08:00', timestamp '2026-02-03 12:00', 16.00, 'done', 'LOYAL', timestamp '2026-02-03 12:00'),
+      (4, 3, 1, 2, timestamp '2026-02-04 09:00', null, null, 'cancelled', 'LOYAL', timestamp '2026-02-04 09:05'))
+      t(rental_id, rider_id, bike_id, station_id, started_at, ended_at, fee, status, promo_code, updated_at)
+  - create or replace table pedal.payments as select * from (values
+      (1, 1, 12.00::decimal(10, 2), 'card', 'ok', timestamp '2026-02-01 11:01'),
+      (2, 2, 4.00, 'cash', 'ok', timestamp '2026-02-02 11:11'),
+      (3, 3, 16.00, 'card', 'ok', timestamp '2026-02-03 12:01'))
+      t(payment_id, rental_id, amount, method, state, paid_at)
+  - create or replace table pedal.tariffs as select * from (values
+      ('cargo', date '2024-01-01', null::date, 6.00::decimal(6, 2)), ('city', date '2024-01-01', null, 4.00), ('kids', date '2024-01-01', null, 2.00))
+      t(kind, valid_from, valid_to, per_hour)
+  - create or replace table pedal.memberships as select * from (values
+      (1, 1, 'gold', date '2025-06-01', null::date, 9.00::decimal(6, 2)), (2, 2, 'tin', date '2025-12-01', date '2026-01-31', 5.00))
+      t(membership_id, rider_id, plan, valid_from, valid_to, monthly_fee)
+  - create or replace table pedal.repairs as select * from (values
+      (1, 1, 35.00::decimal(10, 2), timestamp '2026-01-10 10:00', ['chain', 'brake'], 'ok'), (2, 2, 10.00, timestamp '2026-01-12 10:00', ['tube'], null))
+      t(repair_id, bike_id, cost, done_at, parts, note)
+  - |
+    create or replace table pedal.pings as select * from (values
+      (1, 1, timestamptz '2026-02-01 09:30:00+00', 100.0::double, '{"battery":80,"fw":"1.2"}'),
+      (2, 1, timestamptz '2026-02-01 10:30:00+00', 112.5, '{"battery":71,"fw":"1.2"}'),
+      (3, 2, timestamptz '2026-02-02 10:20:00+00', 40.0, '{"battery":55,"fw":"1.3"}'))
+      t(ping_id, bike_id, seen_at, odometer, payload)
+  - create or replace table pedal.settings as select 0.21::decimal(4, 2) as vat, 'CZK' as currency
+  - create or replace table pedal.settings_one as select 1 as id, 0.21::decimal(4, 2) as vat
+  - create or replace table pedal.splits as select * from (values (1, 1, 0.5::double), (2, 1, 0.25), (3, 2, 1.0)) t(split_id, bike_id, share)
+  - create or replace table pedal.uploads as select * from (values (1, 1, 5000000000::bigint), (2, 2, 120000000000)) t(upload_id, bike_id, bytes)
+  - create or replace table pedal.scales as select 1.5::double as w, 2.0::double as h, 'a' as label
+  - create or replace table pedal.ledger as select * from (values (1, '12.50', '2026-01-05', 'rent'), (2, '4.00', '2026-01-20', 'rent')) t(entry_id, amount_text, booked_on, account)
+  - |
+    create or replace table pedal.notes as select * from (values (1, 'it''s'), (2, 'say "hi"'), (3, '50%')) t(note_id, kind)
+  - |
+    create or replace table pedal."Wild Table" as select 1 as "Řidič ID", 2 as "a.b", 'q' as "x""y", date '2026-02-01' as "from"
+  - |
+    create or replace table pedal.types as select 1 as id, 'ok'::enum('sad', 'ok', 'happy') as mood, '6f1c2f0e-8a57-4c0e-9d51-0d3f6f6a1b11'::uuid as token,
+      time '10:30:00' as at_time, interval 90 minute as span, 170141183460469231731687303715884105727::hugeint as big, '\xAA\xBB'::blob as raw,
+      map(['a', 'b'], [1, 2]) as props, timestamp_ns '2026-02-01 10:00:00.123456789' as ns, '10101'::bit as flags
+  - |
+    create or replace table pedal.bags as select * from (values (1, [{'sku': 'a', 'qty': 1}, {'sku': 'b', 'qty': 2}])) t(id, items)
+  - |
+    create schema if not exists fleet
+  - |
+    create or replace table fleet.rides as select * from (values (11,1,7, timestamp '2026-03-10 08:15', timestamp '2026-03-10 08:45',900,'done'),(12,2,8,timestamp '2026-03-11 13:15', timestamp '2026-03-11 14:15',1200,'done')) t(ride_id,rider_id,station_id,started_at,ended_at,cents,state)
+  - |
+    create or replace table fleet.riders as select * from (values (1,'Blue','plus',timestamp '2026-02-01'),(2,'Red','basic',timestamp '2026-02-02')) t(rider_id,handle,plan,updated_at)
+  - |
+    create or replace table fleet.payments as select * from (values (21,11,900,'card',timestamp '2026-03-10 09:00'),(22,12,1200,'cash',timestamp '2026-03-11 14:30')) t(payment_id,ride_id,paid_cents,method,paid_at)
+  - |
+    create or replace table fleet.stations as select * from (values (7,'North',10),(8,'South',12)) t(station_id,label,docks)
+  - |
+    create or replace table fleet.repairs as select * from (values (7,'flat',timestamp '2026-03-10 08:00'),(8,'lock',timestamp '2026-03-12')) t(station_id,issue,reported_at)
+models:
+  rentals:
+    +materialized: table
+    fleet:
+      staging:
+        +materialized: view

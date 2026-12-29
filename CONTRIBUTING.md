@@ -2,54 +2,52 @@
 
 Thank you for helping. NULL would say it too, but NULL does not compare well with others.
 
-## A wrong number got through
+## `sin` was wrong
 
-This is the most useful thing you can bring. Open a
-[confession](https://github.com/fyrr-ai/heresy/issues/new?template=confession.yml) with the smallest
-program that shows it, a few rows, the number you got and the number you expected. A right number
-that was refused is a bug as well.
+Nothing helps more than that. `sin` was wrong if
 
-## A new sin
+- it said ✓ or nothing, and you know rows that break the model,
+- it showed a table, and dbt builds another one from the same rows,
+- it said ✗, and the SQL is right,
+- it said "not checked", and the SQL is nothing special.
 
-A sin is a mistake that SQL runs without a word and that is wrong whatever its author meant. It needs
-two files in [`examples/sins`](examples/sins):
+Open a [confession](https://github.com/fyrr-ai/heresy/issues/new?template=confession.yml) with the smallest model that
+shows it. Make up new names for your tables, and never paste real data.
 
-- `name.sql` brings its own rows, runs alone in DuckDB and prints the wrong number.
-- `name.each` makes the same mistake in Heresy.
+## A model for the attic
 
-If `sin check` refuses it, add it to the table in the [README](README.md). If it says `fine`, even
-better: you found a bug.
+[`tests/attic`](tests/attic) is a dbt project full of things that nobody should do, and of a few that only look like it. The
+first line of each model says what has to come out:
 
-## A new database
+```sql
+-- wrong: a customer who moved is there twice
+-- open: two sales in the same second
+-- watches the data: a click may have no page
+-- fine: these are sales without a delivery. A delivery that is not there cannot be counted twice.
+-- not checked: a hook deletes rows
+```
 
-Everything that differs between databases is in [`src/db`](src/db). The trait in [`mod.rs`](src/db/mod.rs)
-asks 107 questions, for example how to divide two numbers and where a missing value is sorted.
-[`duck.rs`](src/db/duck.rs) and [`click.rs`](src/db/click.rs) answer them. For a new database:
-
-1. Write one more file that answers all of them. There are no defaults, so a missing answer does not
-   compile.
-2. Put the list of its functions beside it, like [`duck.txt`](src/db/duck.txt).
-3. Add it to `ALL` in `mod.rs`. Nothing else in the compiler has to know about it.
-4. Teach the tests to start it.
-
-We tried this once with Postgres 17. Most of the tests passed, but nobody maintains it, so it is not here.
-We have not tried Snowflake or Databricks. Databricks writes names in backticks, and for that the trait
-needs one more question.
+If `sin` was wrong about yours, put it there with the right word in front, and its tests into
+[`tests.yml`](tests/attic/models/tests.yml). `cargo test attic` fails until `sin` says the same.
 
 ## Check your change
 
 ```sh
-cargo install --path .         # builds the compiler and installs `sin`
-export DUCKDB=$(command -v duckdb) CLICKHOUSE=$(command -v clickhouse)
-python3 tests/all.py           # the compiler; needs DuckDB 2.0, ClickHouse 26.8 and Z3
-python3 tests/readme.py        # runs everything that the README shows and compares it
+python3 -m venv .venv && .venv/bin/pip install dbt-core==1.12.8 dbt-duckdb==1.12.0
+export PYTHON=$PWD/.venv/bin/python DUCKDB=$(command -v duckdb)
+cargo test
 ```
 
-The tests of the compiler take a few minutes. `python3 tests/all.py duck` runs one part, the others are `click`,
-`functions`, `reference`, `strict` and `planted`. The last one puts faults into the compiler on purpose and
-fails if the tests do not find them.
+That takes a quarter of an hour with 20 threads, and an hour with 4. There are no unit tests: the real dbt builds whole projects, and the real `sin` reads them.
+With dbt 2 (`pip install dbt==2.0.20 duckdb==1.5.4 pyyaml`) run `cargo test -- dbt_agrees each_model every_unit_test`. The others know what dbt 1 says.
+Three of the tests are special:
 
-`python3 tests/readme.py --write` puts new outputs into the README. The pictures are made by code
-too: `uv run docs/art/banner.py`, `friends.py`, `charts.py` and `demo.py`.
+- `dbt_agrees` takes every example of a report, and more databases and later runs by lot. It lets dbt do the same, and compares every table and
+  every failed test.
+- `every_unit_test_that_it_writes_passes_in_dbt` lets dbt run what `sin mutate --yaml` has written for the whole attic.
+- `the_pages_show_what_sin_says` compares the examples in the README and in `docs` with what `sin` prints now. If you have
+  changed the output, copy the new one there.
 
-For a larger change, open an issue first. The language is young and may be about to bite the same spot.
+The pictures are made by code too: `uv run docs/art/banner.py` and `uv run docs/art/friends.py`.
+
+For a larger change, open an issue first. Somebody may be about to step into the same puddle.

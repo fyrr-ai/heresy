@@ -1,0 +1,662 @@
+version: 2
+sources:
+- name: odds
+  tables:
+  - name: sales
+    columns:
+    - name: id
+      data_tests:
+      - not_null
+      - unique
+    - name: cust
+      data_tests:
+      - not_null
+    - name: amount
+      data_tests:
+      - not_null
+    - name: ts
+      data_tests:
+      - not_null
+    - name: active
+      data_tests:
+      - not_null
+  - name: stream
+    columns:
+    - name: id
+      data_tests:
+      - not_null
+      - unique
+    - name: cust
+      data_tests:
+      - not_null
+    - name: amount
+      data_tests:
+      - not_null
+    - name: ts
+      data_tests:
+      - not_null
+    - name: active
+      data_tests:
+      - not_null
+    config:
+      meta:
+        heresy:
+          never:
+          - change
+          - delete
+  - name: fresh
+    columns:
+    - name: id
+      data_tests:
+      - not_null
+      - unique
+    - name: cust
+      data_tests:
+      - not_null
+    - name: amount
+      data_tests:
+      - not_null
+    - name: ts
+      data_tests:
+      - not_null
+    - name: active
+      data_tests:
+      - not_null
+    config:
+      meta:
+        heresy:
+          never:
+          - change
+          - delete
+          - same
+          - late
+          - first
+  - name: recent
+    columns:
+    - name: id
+      data_tests:
+      - not_null
+      - unique
+    - name: cust
+      data_tests:
+      - not_null
+    - name: amount
+      data_tests:
+      - not_null
+    - name: ts
+      data_tests:
+      - not_null
+    - name: active
+      data_tests:
+      - not_null
+    config:
+      meta:
+        heresy:
+          never:
+          - change
+          - delete
+          late: 3 days
+  - name: people
+    columns:
+    - name: cust
+      data_tests:
+      - not_null
+      - unique
+    - name: region
+      data_tests:
+      - not_null
+  - name: profiles
+    columns:
+    - name: id
+      data_tests:
+      - not_null
+      - unique
+    - name: email
+      data_tests:
+      - not_null
+      - unique
+    - name: ts
+      data_tests:
+      - not_null
+    config:
+      meta:
+        heresy:
+          never:
+          - delete
+  - name: lines
+    columns:
+    - name: line_id
+      data_tests:
+      - not_null
+      - unique
+    - name: invoice
+      data_tests:
+      - not_null
+    - name: amount
+      data_tests:
+      - not_null
+    - name: ts
+      data_tests:
+      - not_null
+  - name: events
+    columns:
+    - name: id
+      data_tests:
+      - not_null
+    - name: ts
+      data_tests:
+      - not_null
+    - name: amount
+      data_tests:
+      - not_null
+  - name: bits
+    columns:
+    - name: id
+      data_tests:
+      - not_null
+      - unique
+    - name: a
+      data_tests:
+      - not_null
+    - name: b
+      data_tests:
+      - not_null
+    - name: c
+      data_tests:
+      - not_null
+  - name: ticks
+    columns:
+    - name: id
+      data_tests:
+      - not_null
+      - unique
+  - name: optional
+    columns: []
+  - name: strings
+    columns:
+    - name: id
+      data_tests:
+      - not_null
+      - unique
+    - name: token
+      data_tests:
+      - not_null
+  - name: flags
+    columns:
+    - name: a
+      data_tests:
+      - not_null
+    - name: b
+      data_tests:
+      - not_null
+    - name: c
+      data_tests:
+      - not_null
+  - name: tiny
+    columns:
+    - name: id
+      data_tests:
+      - not_null
+      - unique
+  - name: never_limit
+    columns:
+    - name: id
+      data_tests:
+      - unique:
+          config:
+            limit: 0
+  - name: audit
+    columns:
+    - name: id
+      data_tests:
+      - not_null
+      - unique
+    - name: ts
+      data_tests:
+      - not_null
+    - name: amount
+      data_tests:
+      - not_null
+  - name: money
+    columns:
+    - name: id
+      data_tests:
+      - not_null
+      - unique
+    - name: amount
+      data_tests:
+      - not_null
+  - name: contacts
+    columns:
+    - name: id
+      data_tests:
+      - not_null
+      - unique
+    - name: email
+      data_tests:
+      - not_null
+      - unique
+  - name: trios
+    columns:
+    - name: a
+      data_tests:
+      - not_null
+    - name: b
+      data_tests:
+      - not_null
+    - name: c
+      data_tests:
+      - not_null
+models:
+- name: o01_append
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o02_recent
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o03_short
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o04_latest
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o05_soft
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o06_flag
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o07_region
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o08_region_all
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o09_rekey
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o10_email
+  columns:
+  - name: email
+    data_tests:
+    - not_null
+    - unique
+- name: o11_daily
+  columns:
+  - name: dt
+    data_tests:
+    - not_null
+    - unique
+- name: o12_rebuild
+  columns:
+  - name: dt
+    data_tests:
+    - not_null
+    - unique
+- name: o13_sequence
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o14_pair
+  columns:
+  - name: line_id
+    data_tests:
+    - not_null
+    - unique
+- name: o15_pair_null
+  columns:
+  - name: line_id
+    data_tests:
+    - not_null
+    - unique
+- name: o16_parent
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o17_child
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o18_anti
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o19_state
+  columns:
+  - name: cust
+    data_tests:
+    - not_null
+    - unique
+- name: o20_history
+  columns:
+  - name: cust
+    data_tests:
+    - not_null
+  - name: dbt_valid_from
+    data_tests:
+    - not_null
+- name: o21_closed
+  columns:
+  - name: cust
+    data_tests:
+    - not_null
+    - unique
+- name: o22_current
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+  - name: reporting_day
+    data_tests:
+    - not_null
+- name: o23_stamp
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+  - name: weekday_no
+    data_tests:
+    - not_null
+- name: o24_max_id
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o25_status
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o26_batch
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o27_merge
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: o28_split
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: n01_groups
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: n02_join
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: n03_limit
+  columns:
+  - name: id
+    data_tests:
+    - unique
+- name: n04_three
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+  - name: val
+    data_tests:
+    - not_null
+- name: n05_branch
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+  - name: val
+    data_tests:
+    - not_null
+- name: n06_mirror
+  columns:
+  - name: middle
+    data_tests:
+    - not_null
+- name: n07_order
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+  - name: v
+    data_tests:
+    - not_null
+- name: n08_30
+  columns:
+  - name: val
+    data_tests:
+    - not_null
+- name: n09_crowd
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+  - name: val
+    data_tests:
+    - not_null
+- name: n10_window
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+  - name: val
+    data_tests:
+    - not_null
+- name: n11_literal
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+  - name: dt
+    data_tests:
+    - not_null
+- name: n12_recency
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+- name: n13_round
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+  - name: amount
+    data_tests:
+    - not_null
+- name: n14_clock
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+  - name: amount
+    data_tests:
+    - not_null
+- name: n15_nulls
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+- name: n16_lateral
+  columns:
+  - name: id
+    data_tests:
+    - not_null
+    - unique
+  - name: n
+    data_tests:
+    - not_null
+- name: n17_luck
+  columns:
+  - name: n
+    data_tests:
+    - not_null
+- name: n18_fixed
+  columns:
+  - name: n
+    data_tests:
+    - not_null
+- name: n19_collision
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n20_empty
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n21_five
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n22_minus
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n23_flip
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n24_triple
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n25_sentinel
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n26_snapshot
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n27_last
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n28_null
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n29_case
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n30_flip
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n31_trio
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n32_trio
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n33_stage
+  columns:
+  - name: v
+    data_tests:
+    - unique:
+        config:
+          limit: 0
+- name: n34_down
+  columns:
+  - name: v
+    data_tests:
+    - unique
+- name: n35_trio
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n36_triplet
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n37_clock
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n38_promise
+  columns:
+  - name: v
+    data_tests:
+    - not_null
+- name: n39_zero
+  columns:
+  - name: v
+    data_tests:
+    - not_null

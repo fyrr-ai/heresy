@@ -1,12 +1,12 @@
 name: Confession
-description: A wrong number got past NULL, or a right one was refused.
+description: sin missed something, saw something that is not there, or left a model out.
 title: "Forgive me, NULL: "
 body:
   - type: textarea
-    id: program
+    id: model
     attributes:
-      label: The program
-      description: The smallest one that shows it. Rename your tables, NULL does not need to know where you work.
+      label: The model
+      description: The smallest one that shows it, with its tests. Rename your tables, NULL does not need to know where you work.
       render: sql
     validations:
       required: true
@@ -15,21 +15,22 @@ body:
     attributes:
       label: The rows
       description: A few made-up ones are enough. Never paste real data.
-      placeholder: One order of 100 EUR with two barrels.
-  - type: input
-    id: expected
+      placeholder: One order over 100 EUR with two barrels.
+  - type: textarea
+    id: said
     attributes:
-      label: The number you expected
+      label: What sin said
+      render: text
     validations:
       required: true
-  - type: input
-    id: got
+  - type: textarea
+    id: expected
     attributes:
-      label: The number you got, or the message
+      label: What it should have said
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: The commit
-      description: "`git rev-parse --short HEAD`"
+      label: Versions
+      description: "`sin --version`, `duckdb --version` and `dbt --version`"

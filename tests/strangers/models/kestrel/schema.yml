@@ -1,0 +1,63 @@
+sources:
+  - name: kestrel
+    tables:
+      - name: customers
+        columns:
+          - {name: customer_id, data_tests: [unique, not_null]}
+          - {name: country_code, data_tests: [not_null]}
+      - name: orders
+        columns:
+          - {name: cdc_seq, data_tests: [unique, not_null]}
+          - {name: order_id, data_tests: [not_null]}
+          - {name: customer_id, data_tests: [not_null]}
+          - {name: status, data_tests: [not_null, {accepted_values: {arguments: {values: [paid, shipped, cancelled]}}}]}
+          - {name: shipping_cents, data_tests: [not_null]}
+          - {name: ordered_at, data_tests: [not_null]}
+          - {name: updated_at, data_tests: [not_null]}
+      - name: items
+        columns:
+          - {name: item_id, data_tests: [unique, not_null]}
+          - {name: order_id, data_tests: [not_null]}
+          - {name: quantity, data_tests: [not_null]}
+          - {name: unit_price_cents, data_tests: [not_null]}
+      # a basket has a line, and a line has a basket, so they arrive together
+      - name: baskets
+        columns:
+          - {name: basket_id, data_tests: [unique, not_null, {relationships: {arguments: {to: "source('kestrel', 'basket_lines')", field: basket_id}}}]}
+          - {name: paid_at, data_tests: [not_null]}
+      - name: basket_lines
+        columns:
+          - {name: line_id, data_tests: [unique, not_null]}
+          - {name: basket_id, data_tests: [not_null, {relationships: {arguments: {to: "source('kestrel', 'baskets')", field: basket_id}}}]}
+          - {name: amount, data_tests: [not_null]}
+      - name: shipments
+        columns:
+          - {name: shipment_id, data_tests: [unique, not_null]}
+      - name: web_events
+        columns:
+          - {name: event_id, data_tests: [unique, not_null]}
+          - {name: customer_id, data_tests: [not_null]}
+          - {name: occurred_at, data_tests: [not_null]}
+seeds:
+  - name: k_tax_rates
+    columns: [{name: country_code, data_tests: [unique, not_null]}]
+models:
+  - name: k_orders
+    columns: [{name: order_id, data_tests: [unique, not_null]}]
+  - name: k_item_totals
+    columns: [{name: order_id, data_tests: [unique, not_null]}]
+  - name: k_enriched
+    columns: [{name: order_id, data_tests: [unique, not_null]}]
+  - name: k_shipped_orders
+    columns: [{name: order_id, data_tests: [unique, not_null]}]
+  - name: k_daily_revenue
+    columns: [{name: order_date, data_tests: [unique, not_null]}]
+  - name: k_daily_revenue_broken
+    columns: [{name: order_date, data_tests: [unique, not_null]}]
+  - name: k_sessions
+    data_tests:
+      - unique_combination_of_columns: {arguments: {combination_of_columns: [customer_id, session_no]}}
+  - name: k_not_yet_there
+    columns: [{name: order_id, data_tests: [unique, not_null]}]
+  - name: k_tiers
+    columns: [{name: order_id, data_tests: [unique, not_null]}, {name: tier, data_tests: [not_null]}]

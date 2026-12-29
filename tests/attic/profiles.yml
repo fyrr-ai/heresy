@@ -1,0 +1,4 @@
+attic:
+  target: here
+  outputs:
+    here: {type: duckdb, path: target/attic.duckdb, threads: 4}

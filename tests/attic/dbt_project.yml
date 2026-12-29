@@ -1,0 +1,34 @@
+name: attic
+version: "1.0"
+profile: attic
+on-run-start:
+  - create schema if not exists raw
+  - create or replace table raw.sales as select * from (values
+      (1, 1, 10.00::decimal(10, 2), 2, 0.08::double, 'EUR', timestamp '2026-02-01 09:00', 'a note'),
+      (2, 2, 25.50::decimal(10, 2), 1, 0.09::double, 'USD', timestamp '2026-02-02 18:30', 'a note'))
+      t(sale_id, customer_id, amount, quantity, rate, currency, sold_at, note)
+  - create or replace table raw.customers as select * from (values (1, 'CZ', 'vip'), (2, 'DE', 'vip')) t(customer_id, country, status)
+  - create or replace table raw.lines as select * from (values (1, 1, 'tar', 3), (2, 1, 'blue', 4)) t(sale_id, line_no, goo, litres)
+  - create or replace table raw.events as select * from (values (1, 1, 'click', timestamp '2026-02-01 09:00')) t(event_id, user_id, kind, seen_at)
+  - create or replace table raw.changes as select * from (values (1, 2, timestamp '2026-02-01 09:00')) t(order_id, qty, updated_at)
+  - create or replace table raw.rates as select * from (values ('EUR', date '2026-02-01', 1.00::decimal(9, 6)), ('USD', date '2026-02-02', 0.90)) t(currency, day, eur)
+  - create or replace table raw.deliveries as select * from raw.lines
+  - create or replace table raw.forms as select * from (values (1, '42', '[x, y]')) t(form_id, age, labels)
+  - create or replace table raw.switches as select 1 as switch_id, true as a, false as b, true as c, date '2026-02-01' as first_on, date '2026-02-02' as last_on
+  - create or replace table raw.noisy as select * from (values (1, 'x')) t(id, val)
+  - create or replace table raw.parcels as select 1 as parcel_id, {'country':'CZ','zip':'120 00'} as address, [{'goo':'tar','n':2}] as items, map {'lid':'blue'} as colours, '{"tar":3}'::json as stock
+  - create or replace table raw.jars as select 1 as jar_id, 'top' as shelf, 5 as litres, false as gone, timestamp '2026-02-01 09:00' as moved_at
+  - create or replace table raw.kegs as select 1 as keg_id, 30 as size
+  - create or replace table raw.members as select * from (values (1.0::double, 'CZ'), (2.0, 'DE')) t(customer_id, country)
+  - create or replace table raw.readings as select i as reading_id, i % 3 as meter, timestamp '2026-02-01 09:00' + interval (i) hour as read_at from range(40) t(i)
+  - create or replace table raw.cooks as select 1 as cook_id, date '1990-05-01' as born, '2026-02-01' as hired_on, '10' as score, 'hired' as state, null::date as left_on, 'a mop' as words
+  - create or replace table raw.stays as select 1 as guest_id, 'blue' as room, timestamp '2026-02-01 09:00' as came_at, timestamp '2026-02-03 09:00' as left_at, 'here' as state, timestamp '2026-02-01 10:00' as loaded_at, 'a note' as note, 10 as price, true as breakfast, 1 as floor, 'bog' as sight, 'web' as booked_by
+  - create or replace table raw."Odd Names" as select 1 as "Sale ID", 3::uinteger as "select", ['x', 'y'] as tags, '{"kind":"click","page":{"url":"/slime"}}'::json as payload, uuid() as code
+seeds:
+  attic:
+    +schema: raw
+models:
+  attic:
+    +materialized: table
+    later:
+      +materialized: incremental

@@ -1,0 +1,5 @@
+country_code,region,vat_rate
+US,NA,0.00
+DE,EMEA,0.19
+CZ,EMEA,0.21
+GB,EMEA,0.20

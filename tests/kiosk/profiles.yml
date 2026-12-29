@@ -1,0 +1,4 @@
+kiosk:
+  target: here
+  outputs:
+    here: {type: duckdb, path: target/kiosk.duckdb, threads: 4}

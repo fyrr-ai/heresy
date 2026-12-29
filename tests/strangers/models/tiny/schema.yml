@@ -1,0 +1,49 @@
+sources:
+  - name: tiny
+    tables:
+      - name: events
+        columns:
+          - {name: id, data_tests: [not_null, unique]}
+          - {name: account, data_tests: [not_null]}
+          - {name: ts, data_tests: [not_null]}
+          - {name: label, data_tests: [not_null]}
+          - {name: amount, data_tests: [not_null]}
+      - name: flags
+        columns:
+          - {name: tag, data_tests: [not_null]}
+      - name: costs
+        columns:
+          - {name: id, data_tests: [not_null, unique]}
+      - name: stamps
+        columns:
+          - {name: id, data_tests: [not_null, unique]}
+          - {name: instant, data_tests: [not_null]}
+      - name: readings
+        columns:
+          - {name: id, data_tests: [not_null, unique]}
+          - {name: val, data_tests: [not_null]}
+      - name: changes
+        columns:
+          - {name: ts, data_tests: [not_null, unique]}
+          - {name: label, data_tests: [not_null]}
+models:
+  - name: o10_fallback
+    columns: [{name: status, data_tests: [not_null, unique]}]
+  - name: o18_tags_split
+    columns: [{name: tag, data_tests: [not_null, unique]}, {name: total, data_tests: [not_null]}]
+  - name: o28_rate
+    columns: [{name: id, data_tests: [not_null, unique]}]
+  - name: n02_bind
+    columns: [{name: src, data_tests: [not_null, unique]}]
+  - name: n07_expand
+    columns: [{name: token, data_tests: [not_null]}, {name: total, data_tests: [not_null]}]
+  - name: n10_nested
+    columns: [{name: id, data_tests: [not_null, unique]}]
+  - name: n11_struct
+    columns: [{name: id, data_tests: [not_null, unique]}]
+  - name: o56_touch_min
+    columns: [{name: account, data_tests: [not_null, unique]}, {name: first_id, data_tests: [not_null]}]
+  - name: n30_audit
+    columns: [{name: id, data_tests: [not_null, unique]}]
+  - name: n31_collision
+    columns: [{name: id, data_tests: [not_null, unique]}]

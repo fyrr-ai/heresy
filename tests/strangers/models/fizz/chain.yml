@@ -1,0 +1,14 @@
+models:
+  - name: c_orders
+    columns:
+      - {name: order_id, data_tests: [not_null]}
+      - {name: amount, data_tests: [{not_null: {config: {severity: warn}}}]}
+      - {name: status, data_tests: [{accepted_values: {arguments: {values: [paid, shipped, cancelled, refunded]}}}]}
+  - name: c_customer_orders
+    columns: [{name: customer_id, data_tests: [{unique: {config: {where: "orders > 1"}}}, not_null]}]
+  - name: c_country_revenue
+    columns: [{name: country, data_tests: [unique]}]
+  - name: c_paid_orders
+    columns: [{name: order_id, data_tests: [{relationships: {arguments: {to: ref('c_orders'), field: order_id}}}]}]
+  - name: c_flags
+    columns: [{name: order_id, data_tests: [unique]}, {name: big, data_tests: [not_null]}]

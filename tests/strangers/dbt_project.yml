@@ -1,0 +1,174 @@
+name: strangers
+version: "1.0"
+profile: strangers
+# Six shops that sell lemonade, software, coffee, odds and ends. Everything is made up. Their tables are made here, so that there is nothing to load.
+on-run-start:
+  - create schema if not exists fizz
+  - create or replace table fizz.customers as select * from (values
+      (1, 'CZ', 'retail', 'ann@fizz.test', date '2025-11-03', null::integer),
+      (2, 'DE', 'bar', 'bob@fizz.test', date '2026-01-15', 1))
+      t(customer_id, country, segment, email, signed_up, referrer_id)
+  - create or replace table fizz.orders as select * from (values
+      (1, 1, 100.00::decimal(10, 2), 5.00::decimal(10, 2), 'paid', 'EUR', timestamp '2026-02-01 09:00', timestamp '2026-02-02 08:00', timestamp '2026-02-02 08:00'),
+      (2, 2, 40.00, 0.00, 'shipped', 'USD', timestamp '2026-02-02 18:30', timestamp '2026-02-03 10:00', timestamp '2026-02-03 10:00'),
+      (3, 1, 25.00, 2.50, 'cancelled', 'EUR', timestamp '2026-02-02 20:00', null, timestamp '2026-02-03 08:00'))
+      t(order_id, customer_id, amount, discount, status, currency, ordered_at, shipped_at, updated_at)
+  - create or replace table fizz.lines as select * from (values
+      (1, 1, 1, 10, 6.00::decimal(10, 2)), (1, 2, 2, 4, 10.00), (2, 1, 1, 5, 8.00), (3, 1, 2, 5, 5.00))
+      t(order_id, line_no, product_id, qty, unit_price)
+  - create or replace table fizz.payments as select * from (values
+      (1, 1, 95.00::decimal(10, 2), 'card', timestamp '2026-02-01 09:05'), (3, 2, 40.00, 'card', timestamp '2026-02-02 18:31'))
+      t(payment_id, order_id, amount, method, paid_at)
+  - create or replace table fizz.refunds as select * from (values (1, 3, 25.00::decimal(10, 2), timestamp '2026-02-03 08:00'), (2, 1, 1.00, timestamp '2026-02-03 09:00'), (3, 2, 2.00, timestamp '2026-02-03 09:30')) t(refund_id, order_id, amount, refunded_at)
+  - create or replace table fizz.products as select * from (values (1, 'Lemon', 'soft', 6.00::decimal(10, 2), 0.5::double), (2, 'Ginger', 'craft', 10.00, 0.33))
+      t(product_id, name, category, price, litres)
+  - create or replace table fizz.events as select * from (values (1, 1, 'view', timestamp '2026-02-01 09:00', '/home'), (2, null, 'view', timestamp '2026-02-01 09:10', '/shop'), (3, 1, 'buy', timestamp '2026-02-01 09:20', '/cart'))
+      t(event_id, user_id, kind, seen_at, page)
+  - create or replace table fizz.rates as select * from (values ('EUR', date '2026-02-01', 1.000000::decimal(9, 6), true), ('USD', date '2026-02-02', 0.900000, true), ('EUR', date '2026-02-02', 1.000000, true))
+      t(currency, day, rate, official)
+  - create or replace table fizz.staff as select * from (values (1, null::integer, 'sales', 5000.00::decimal(10, 2), date '2020-01-01', null::date), (2, 1, 'sales', 3000.00, date '2024-06-01', null))
+      t(staff_id, boss_id, team, salary, hired, left_on)
+  - create or replace table fizz.plans as select * from (values (1, 1, 'gold', date '2025-12-01', null::date, 30.00::decimal(10, 2)), (2, 2, 'tin', date '2026-01-15', date '2026-02-15', 10.00))
+      t(plan_id, customer_id, plan, started, ended, fee)
+  - create or replace table fizz.months as select * from (values (date '2025-12-01'), (date '2026-01-01'), (date '2026-02-01')) t(month)
+  - create or replace table fizz.prices as select * from (values (1, 6.00::decimal(10, 2), true), (2, 10.00, true), (2, 9.00, false)) t(product_id, price, is_current)
+  - create or replace table fizz.day_rates as select * from (values ('EUR', date '2026-02-01', 1.000000::decimal(9, 6)), ('USD', date '2026-02-02', 0.900000), ('EUR', date '2026-02-02', 1.000000)) t(currency, day, rate)
+  - create schema if not exists saas
+  - create or replace table saas.accounts as select * from (values
+      (1, 'Acme Corp', 'enterprise', 'US', timestamp '2025-11-01 09:00:00', timestamp '2026-02-01 10:00:00', 101),
+      (2, 'Beta GmbH', 'mid_market', 'DE', timestamp '2025-12-10 12:00:00', timestamp '2026-02-15 11:00:00', 102),
+      (3, 'Gamma sro', 'smb', 'CZ', timestamp '2026-01-05 08:30:00', timestamp '2026-02-20 09:00:00', null::int))
+      t(account_id, account_name, segment, country_code, created_at, updated_at, owner_rep_id)
+  - create or replace table saas.plans as select * from (values
+      (1, 'Starter Monthly', 'monthly', 4900::bigint, 5),
+      (2, 'Pro Monthly', 'monthly', 19900::bigint, 20),
+      (3, 'Enterprise Annual', 'annual', 120000::bigint, 100))
+      t(plan_id, plan_name, billing_interval, list_price_cents, seats_included)
+  - create or replace table saas.subscriptions as select * from (values
+      (10, 1, 3, 'active', 2, 10.00::decimal(5, 2), timestamp '2025-11-02 09:00:00', null::timestamp, timestamp '2026-02-01 10:00:00'),
+      (11, 2, 2, 'active', 1, 0.00::decimal(5, 2), timestamp '2025-12-12 12:00:00', null::timestamp, timestamp '2026-02-15 11:00:00'),
+      (12, 3, 1, 'cancelled', 1, 5.00::decimal(5, 2), timestamp '2026-01-06 08:30:00', timestamp '2026-02-06 08:30:00', timestamp '2026-02-06 08:30:00'))
+      t(subscription_id, account_id, plan_id, status, quantity, discount_pct, started_at, ended_at, updated_at)
+  - create or replace table saas.invoices as select * from (values
+      (100, 10, 1, 'paid', 'USD', 20000::bigint, 0::bigint, timestamp '2026-02-01 00:00:00', timestamp '2026-03-01 00:00:00', timestamp '2026-02-03 14:00:00', timestamp '2026-02-03 14:00:00'),
+      (101, 11, 2, 'open', 'EUR', 19900::bigint, 3781::bigint, timestamp '2026-02-15 00:00:00', timestamp '2026-03-15 00:00:00', null::timestamp, timestamp '2026-02-15 00:00:00'),
+      (102, 12, 3, 'paid', 'EUR', 4900::bigint, 1029::bigint, timestamp '2026-01-06 00:00:00', timestamp '2026-02-05 00:00:00', timestamp '2026-01-07 10:00:00', timestamp '2026-01-07 10:00:00'))
+      t(invoice_id, subscription_id, account_id, status, currency, subtotal_cents, tax_cents, issued_at, due_at, paid_at, updated_at)
+  - create or replace table saas.invoice_lines as select * from (values
+      (1000, 100, 'subscription', 20000::bigint),
+      (1001, 101, 'subscription', 19900::bigint),
+      (1002, 102, 'subscription', 4900::bigint))
+      t(line_id, invoice_id, line_type, amount_cents)
+  - create or replace table saas.payments as select * from (values
+      (500, 100, 20000::bigint, 'succeeded', timestamp '2026-02-03 14:00:00', timestamp '2026-02-03 14:00:00'),
+      (501, 102, 5929::bigint, 'succeeded', timestamp '2026-01-07 10:00:00', timestamp '2026-01-07 10:00:00'))
+      t(payment_id, invoice_id, amount_cents, status, paid_at, updated_at)
+  - create or replace table saas.usage_events as select * from (values
+      (9001, 1, 'api_call', 150, timestamp '2026-02-28 10:00:00', timestamp '2026-02-28 10:00:05'),
+      (9001, 1, 'api_call', 150, timestamp '2026-02-28 10:00:00', timestamp '2026-02-28 10:01:00'),
+      (9002, 2, 'export', 20, timestamp '2026-02-28 14:00:00', timestamp '2026-02-28 14:00:02'))
+      t(event_id, account_id, event_type, units, occurred_at, received_at)
+  - create or replace table saas.fx_rates as select * from (values
+      (date '2026-01-06', 'EUR', 1.080000::decimal(10, 6)),
+      (date '2026-02-01', 'USD', 1.000000::decimal(10, 6)),
+      (date '2026-02-15', 'EUR', 1.090000::decimal(10, 6)),
+      (date '2026-02-15', 'GBP', 1.270000::decimal(10, 6)))
+      t(rate_date, currency, to_usd_rate)
+  - create or replace table saas.support_tickets as select * from (values
+      (701, 1, 'urgent', timestamp '2026-02-10 09:00:00', timestamp '2026-02-10 09:30:00', timestamp '2026-02-10 11:00:00'),
+      (702, 2, 'high', timestamp '2026-02-12 10:00:00', timestamp '2026-02-12 12:00:00', timestamp '2026-02-13 10:00:00'),
+      (703, 3, 'normal', timestamp '2026-02-14 08:00:00', timestamp '2026-02-14 10:00:00', null::timestamp))
+      t(ticket_id, account_id, priority, created_at, first_response_at, resolved_at)
+  - create schema if not exists val
+  - |
+    create or replace table val.payloads as select * from (values
+      (1, '{"code":"abc","tax.rate":"0.2","items":[{"sku":"x","qty":1}]}'))
+      t(id, payload)
+  - |
+    create or replace table val.places as select * from (values
+      (1, {'city': 'Berlin', 'zip': '10115', 'geo': {'lat': 52.5::double, 'lon': 13.4::double}}))
+      t(id, addr)
+  - |
+    create or replace table val.bags as select * from (values
+      (1, [10, 20], [{'sku': 'a', 'qty': 1}, {'sku': 'b', 'qty': 2}]))
+      t(id, scores, items)
+  - create or replace table val.codes as select * from (values
+      (1, 'AB', '12.5'),
+      (2, '2026-02-01', '3.25'))
+      t(id, code, raw_val)
+  - create or replace table val.moments as select * from (values
+      (1, timestamptz '2026-01-15 10:00:00+00', date '2026-01-15'),
+      (2, timestamptz '2026-01-16 10:00:00+00', date '2026-01-16'))
+      t(id, event_ts, event_date)
+  - create or replace table val.nums as select * from (values
+      (1, 10, 3, 12.34::double, 'std', 'US', 5, false, 1))
+      t(id, a, b, x, c, d, e, f, g)
+  - create or replace table val.windows as select * from (values
+      (1, timestamp '2026-02-01 00:00:00', timestamp '2026-02-28 23:59:59', 'feb'))
+      t(window_id, start_at, end_at, label)
+  - create or replace table val.ticks as select * from (values
+      (1, 'AAA', timestamp '2026-02-01 10:00:00', 100.0::double))
+      t(tick_id, sym, ts, price)
+  - create or replace table val.quotes as select * from (values
+      (1, 'AAA', timestamp '2026-02-01 09:00:00', 1.1::double))
+      t(quote_id, sym, ts, rate)
+  - create or replace table val.series as select i as id, case when i <= 7 then 1 else 2 end as grp, timestamp '2026-02-01 00:00:00' + to_hours(i) as ts, i * 10 as val from range(1, 15) t(i)
+  - create schema if not exists odds
+  - create or replace table odds.sales as select 1 id, 1 cust, 10 amount, timestamp '2026-03-01 10:00:00' ts, true active
+  - create or replace table odds.stream as from odds.sales
+  - create or replace table odds.fresh as from odds.sales
+  - create or replace table odds.recent as from odds.sales
+  - create or replace table odds.people as select 1 cust, 'EU' region
+  - create or replace table odds.profiles as select 1 id, 'a' email, timestamp '2026-03-01' ts
+  - create or replace table odds.lines as select 1 line_id, 1 invoice, 1 item, 10 amount, timestamp '2026-03-01' ts
+  - create or replace table odds.events as select 1 id, timestamp '2026-03-01' ts, 1 amount
+  - create or replace table odds.bits as select 1 id, false a, false b, false c
+  - create or replace table odds.ticks as select 1 id
+  - create or replace table odds.optional as select 1 id
+  - create or replace table odds.strings as select 1 id, 'ok' token
+  - create or replace table odds.flags as select false a, false b, false c
+  - create or replace table odds.tiny as select 1 id
+  - create or replace table odds.never_limit as select 1 id
+  - create or replace table odds.audit as select 1 id, timestamp '2026-03-01' ts, 10 amount
+  - create or replace table odds.money as select 1 id, 1.00::decimal(10,2) amount
+  - create or replace table odds.contacts as select 1 id, 'a' email
+  - create or replace table odds.trios as select 1 a, 1 b, 1 c
+  - create schema if not exists tiny
+  - create or replace table tiny.events as select 1 as id, 11 as account, timestamp '2026-03-01 11:00:00' as ts, 'start' as label, 5.25::decimal(12, 2) as amount
+  - create or replace table tiny.flags as select 11 as account, 'vip' as tag
+  - create or replace table tiny.costs as select 1 as id, 11 as account, 1.45::decimal(12, 2) as cost
+  - create or replace table tiny.stamps as select 1 as id, timestamptz '2026-02-01 11:00:00+00' as instant
+  - create or replace table tiny.readings as select 1 as id, 1.25::double as val
+  - create or replace table tiny.changes as select timestamp '2026-03-01 11:00:00' as ts, 'A' as label
+  - create schema if not exists kestrel
+  - create or replace table kestrel.customers as select * from (values (101, 'CZ'), (102, 'DE'), (103, 'US')) t(customer_id, country_code)
+  - |
+    create or replace table kestrel.orders as select * from (values
+      (1::bigint, 1001, 101, 'paid', '{"tier":"gold"}', 500::bigint, timestamp '2026-02-01 10:00:00', timestamp '2026-02-01 10:00:00'),
+      (2, 1001, 101, 'shipped', '{"tier":"gold"}', 500, timestamp '2026-02-01 10:00:00', timestamp '2026-02-02 08:00:00'),
+      (3, 1002, 102, 'paid', '{"tier":"silver"}', 600, timestamp '2026-02-03 15:20:00', timestamp '2026-02-03 15:20:00'),
+      (4, 1003, 103, 'cancelled', null, 0, timestamp '2026-02-04 09:00:00', timestamp '2026-02-04 12:00:00'))
+      t(cdc_seq, order_id, customer_id, status, metadata_json, shipping_cents, ordered_at, updated_at)
+  - create or replace table kestrel.items as select * from (values
+      (5001, 1001, 2, 1600::bigint, 200::bigint), (5002, 1001, 1, 3200, 0), (5003, 1002, 1, 2800, null), (5004, 1003, 1, 3400, 0))
+      t(item_id, order_id, quantity, unit_price_cents, discount_cents)
+  - create or replace table kestrel.baskets as select * from (values (1, timestamp '2026-02-01 10:00:00'), (2, timestamp '2026-02-02 11:00:00')) t(basket_id, paid_at)
+  - create or replace table kestrel.basket_lines as select * from (values (1, 1, 5.00::decimal(10, 2)), (2, 1, 2.50), (3, 2, 4.00)) t(line_id, basket_id, amount)
+  - create or replace table kestrel.shipments as select * from (values (9001, 1001, 'dhl'), (9002, 1002, 'dpd')) t(shipment_id, order_id, carrier)
+  - create or replace table kestrel.web_events as select * from (values
+      ('ev-1', 101, '/shop', timestamp '2026-02-01 09:50:00'), ('ev-2', 101, '/cart', timestamp '2026-02-01 09:55:00'), ('ev-3', 102, '/shop', timestamp '2026-02-03 15:10:00'))
+      t(event_id, customer_id, page_path, occurred_at)
+  - create schema if not exists found
+  - create or replace table found.orders as select * from (values
+      (1, 100.00::decimal(10, 2), 'paid', timestamp '2026-02-01 09:00', timestamp '2026-02-01 09:00', timestamp '2026-02-01 09:05'),
+      (2, 40.00, 'shipped', timestamp '2026-02-02 18:30', timestamp '2026-02-03 07:00', timestamp '2026-02-03 07:05'),
+      (3, 25.00, 'cancelled', timestamp '2026-02-02 20:00', timestamp '2026-02-03 08:00', timestamp '2026-02-03 08:05'))
+      t(order_id, amount, status, ordered_at, updated_at, loaded_at)
+  - create or replace table found.customers as select * from (values (1, 'CZ', timestamp '2026-01-01 08:00'), (2, 'DE', timestamp '2026-01-05 08:00')) t(customer_id, country, updated_at)
+models:
+  strangers:
+    +materialized: table
+    saas:
+      ordinary:
+        staging:
+          +materialized: view

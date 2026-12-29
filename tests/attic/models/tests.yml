@@ -1,0 +1,119 @@
+models:
+  - {name: reading_ids, columns: [{name: reading_id, data_tests: [unique]}]}
+  - {name: last_of_both, columns: [{name: id, data_tests: [unique]}]}
+  - {name: changes_first, columns: [{name: id, data_tests: [unique]}]}
+  - {name: fingerprint, columns: [{name: fingerprint, data_tests: [unique]}]}
+  - name: label
+    columns: [{name: label, data_tests: [not_null]}]
+  - name: seventy_codes
+    columns: [{name: code, data_tests: [not_null]}]
+  - name: sign
+    columns: [{name: sign, data_tests: [not_null]}]
+  - name: cooks
+    columns: [{name: state, data_tests: [not_null, {accepted_values: {arguments: {values: [hired, resting, gone]}}}]}]
+  - name: tickets
+    columns: [{name: ticket, data_tests: [{accepted_values: {arguments: {values: [T-a, T-b, T-c, T-, T-none, T-a note]}}}]}]
+  - name: sales_of_vips
+    columns: [{name: customer_id, data_tests: [{relationships: {arguments: {to: ref('vips'), field: customer_id}, config: {severity: error, error_if: "!= 0"}}}]}]
+  - name: sales_with_lines
+    columns: [{name: sale_id, data_tests: [unique]}]
+  - name: sales_of_members
+    columns: [{name: customer_id, data_tests: [{relationships: {arguments: {to: ref('members'), field: customer_id}}}]}]
+  - name: two_amounts
+    columns: [{name: sales, data_tests: [{accepted_values: {arguments: {values: [2], quote: false}}}]}]
+  - name: size_of_readings
+    columns: [{name: size, data_tests: [not_null]}]
+  - name: lines_again
+    data_tests: [{unique_combination_of_columns: {arguments: {combination_of_columns: [sale_id, line_no]}}}]
+  - name: totals
+    columns: [{name: last_sale, data_tests: [not_null]}]
+  - name: months
+    columns: [{name: period, data_tests: [not_null]}]
+  - name: named
+    columns: [{name: sale_id, data_tests: [unique]}, {name: country, data_tests: [not_null]}]
+  - name: quiet
+    columns: [{name: val, data_tests: [not_null]}]
+  - name: thresholds
+    columns:
+      - {name: status, data_tests: [{not_null: {config: {limit: 1, error_if: "> 1", warn_if: "> 1"}}}]}
+      - {name: country, data_tests: [{accepted_values: {arguments: {values: [CZ]}, config: {severity: warn}}}]}
+  - name: numbered
+    data_tests: [{unique_combination_of_columns: {arguments: {combination_of_columns: [kind, number]}}}]
+  - name: shifts
+    columns: [{name: sale_id, data_tests: [unique]}]
+  - name: rates_kept
+    data_tests: [{unique: {arguments: {column_name: "currency || '-' || day"}}}]
+    columns: [{name: currency, data_tests: [not_null]}, {name: day, data_tests: [not_null]}]
+  - name: parcels
+    columns: [{name: tax, data_tests: [not_null]}]
+  - name: events_now
+    columns: [{name: event_id, data_tests: [unique]}]
+  - name: half_a_key
+    columns: [{name: sale_id, data_tests: [unique]}]
+  - name: lines_kept
+    data_tests: [{unique_combination_of_columns: {arguments: {combination_of_columns: [sale_id, line_no]}}}]
+    columns: [{name: sale_id, data_tests: [not_null]}, {name: line_no, data_tests: [not_null]}, {name: litres, data_tests: [not_null]}]
+  - name: clicks
+    columns: [{name: url, data_tests: [not_null]}]
+  - name: kegs
+    columns: [{name: keg_id, data_tests: [unique]}, {name: size, data_tests: [not_null]}]
+  - name: beside_nothing
+    columns: [{name: sale_id, data_tests: [unique]}]
+  - name: priced
+    columns: [{name: sale_id, data_tests: [unique]}, {name: price, data_tests: [not_null]}]
+  - name: listed
+    columns: [{name: code, data_tests: [not_null]}]
+  - name: way_3
+    columns: [{name: note, data_tests: [not_null]}]
+  - name: zoned
+    columns: [{name: zone, data_tests: [not_null]}]
+  - name: zoned_loosely
+    columns: [{name: zone, data_tests: [not_null]}]
+  - name: customers_now
+    columns: [{name: customer_id, data_tests: [unique]}]
+  - name: customers_ever
+    columns: [{name: customer_id, data_tests: [unique]}]
+  - name: country_then
+    columns: [{name: sale_id, data_tests: [unique]}]
+  - name: country_then_right
+    columns: [{name: sale_id, data_tests: [unique]}]
+  - name: parts
+    columns: [{name: part, data_tests: [{accepted_values: {arguments: {values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], quote: false}}}]}]
+  - name: first_thirty
+    columns: [{name: part, data_tests: [{accepted_values: {arguments: {values: [first]}}}]}]
+  - name: newest
+    columns: [{name: customer_id, data_tests: [unique, not_null]}]
+  - name: a_year_before
+    columns: [{name: ok, data_tests: [not_null]}]
+  - name: a_year_before_made
+    columns: [{name: ok, data_tests: [not_null]}]
+  - name: weeks
+    columns: [{name: week, data_tests: [unique]}]
+  - name: any_letter
+    columns: [{name: ok, data_tests: [not_null]}]
+  - name: a_percentage
+    columns: [{name: ok, data_tests: [not_null]}]
+  - name: second_part
+    columns: [{name: ok, data_tests: [not_null]}]
+  - name: long_notes
+    columns: [{name: ok, data_tests: [not_null]}]
+  - name: a_flag
+    columns: [{name: ok, data_tests: [not_null]}]
+  - name: below_zero
+    columns: [{name: ok, data_tests: [not_null]}]
+  - name: lids
+    columns: [{name: ok, data_tests: [not_null]}]
+  - name: many_items
+    columns: [{name: ok, data_tests: [not_null]}]
+  - name: three_goos
+    columns: [{name: ok, data_tests: [not_null]}]
+  - name: hours_of_a_day
+    columns: [{name: ok, data_tests: [not_null]}]
+  - name: versions
+    columns:
+      - {name: dbt_scd_id, data_tests: [unique, not_null]}
+      - {name: as_old_as_that, data_tests: [not_null, {accepted_values: {arguments: {values: [true], quote: false}}}]}
+  - name: still_there
+    columns: [{name: versions_today, data_tests: [{accepted_values: {arguments: {values: [1], quote: false}}}]}]
+  - name: still_there_until
+    columns: [{name: versions_today, data_tests: [{accepted_values: {arguments: {values: [1], quote: false}}}]}]

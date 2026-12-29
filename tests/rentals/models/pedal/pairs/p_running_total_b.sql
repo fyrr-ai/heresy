@@ -1,0 +1,2 @@
+-- same: a running total as a window and as a subquery. rental_id breaks every tie, and the rentals without a rider belong together in both
+select r.rental_id, (select sum(x.fee) from {{ source('pedal', 'rentals') }} x where x.rider_id is not distinct from r.rider_id and (x.started_at < r.started_at or (x.started_at = r.started_at and x.rental_id <= r.rental_id))) as so_far from {{ source('pedal', 'rentals') }} r

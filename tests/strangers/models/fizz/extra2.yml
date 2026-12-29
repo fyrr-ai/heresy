@@ -1,0 +1,13 @@
+models:
+  - name: order_sizes
+    columns: [{name: size, data_tests: [not_null, {accepted_values: {arguments: {values: [big, small]}}}]}]
+  - name: daily_lookback
+    columns: [{name: order_id, data_tests: [unique, not_null]}]
+  - name: customers_rollup
+    data_tests: [{unique_combination_of_columns: {arguments: {combination_of_columns: [country, segment]}}}]
+  - name: orders_asof
+    columns: [{name: order_id, data_tests: [unique]}, {name: rate, data_tests: [not_null]}]
+  - name: plan_months
+    data_tests: [{unique_combination_of_columns: {arguments: {combination_of_columns: [plan_id, month]}}}]
+  - name: order_tags
+    columns: [{name: order_id, data_tests: [unique]}]

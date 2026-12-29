@@ -1,0 +1,4 @@
+sins:
+  target: here
+  outputs:
+    here: {type: duckdb, path: target/sins.duckdb, threads: 4}

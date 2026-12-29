@@ -1,0 +1,4 @@
+slime:
+  target: here
+  outputs:
+    here: {type: duckdb, path: target/slime.duckdb, threads: 4}
