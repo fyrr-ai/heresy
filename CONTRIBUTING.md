@@ -48,6 +48,17 @@ Three of the tests are special:
 - `the_pages_show_what_sin_says` compares the examples in the README and in `docs` with what `sin` prints now. If you have
   changed the output, copy the new one there.
 
+For the [ClickHouse adapter](docs/clickhouse.md), run the [shop](tests/shop) in a separate Python environment.
+The test builds it with dbt-clickhouse and compares the tables and test failures against the predictions from `sin`.
+It runs the ClickHouse engine in process with chDB. The HTTP bridge binds to loopback for the duration of the test.
+
+```sh
+python3 -m venv .tools
+.tools/bin/pip install dbt-core==1.12.8 dbt-clickhouse==1.10.4 chdb-core==26.11.1 duckdb==2.0.1
+cargo build
+SIN=$PWD/target/debug/sin .tools/bin/python tests/clickhouse.py
+```
+
 The pictures are made by code too: `uv run docs/art/banner.py` and `uv run docs/art/friends.py`.
 
 For a larger change, open an issue first. Somebody may be about to step into the same puddle.

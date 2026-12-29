@@ -21,7 +21,10 @@ dbt docs generate                                      # target/manifest.json an
 dbt compile --full-refresh --target-path target/full   # for incremental models: the SQL of a full refresh
 ```
 
-With dbt 2 the second command is `dbt compile --write-catalog`, and so it is wherever these pages say `dbt docs generate`. We have tried `sin`
+For [ClickHouse](clickhouse.md), run these commands against a development target with dbt-clickhouse.
+The manifest selects the adapter. Use `sin sql` to inspect the translation.
+
+With dbt 2 on DuckDB the second command is `dbt compile --write-catalog`, and so it is wherever these pages say `dbt docs generate`. We have tried `sin`
 with dbt 1.12 and dbt 2.0. dbt 2 brings a DuckDB of its own, which is an older one (1.5.4). `sin` runs your SQL on the `duckdb` that you give it.
 Where the two are not the same, it speaks of the newer one.
 
@@ -40,6 +43,7 @@ An ephemeral model has no table. dbt copies its SQL into the models that read it
 | --- | --- |
 | `sin check [MODEL...]` | Checks the models that you name, or all models of your project. Those of packages are computed, not checked. `orders.v2` is one version of a model, and `orders` is all of them |
 | `sin same MODEL OTHER` | Do two models give the same rows? [What that is good for](two-agents.md) |
+| `sin sql [MODEL...]` | Prints the DuckDB SQL for the first and later runs. With `--json`, each entry in `models` has `model`, `columns`, `sql`, `later` and `not_checked`. A later run also lists `strategy` and `key`. This command inspects SQL and exits 0 even when a model has no translation |
 | `sin mutate [MODEL...]` | Plants mistakes into the SQL and shows the ones that no test notices |
 
 | Option | |
@@ -95,7 +99,7 @@ A file that your SQL reads is called by the end of its path: `prices.csv`, or `o
 | `· litres counts a row of raw.barrels once for each row that is joined to it: right for a price, wrong for a total` | Many rows look up the same one. For a price that is mostly what somebody wants |
 | `· it is not known what total adds up, …` | The SQL of this column is too tangled, so nobody looked whether it counts a row twice |
 | `? every number is finite` | Something is divided by zero |
-| `? the run stops if raw.orders.amount is x: …` | DuckDB ends with an error, and `dbt build` does too |
+| `? the run stops if raw.orders.amount is x: …` | DuckDB ends with an error. For a translated query, check the example on ClickHouse as well |
 | `· the run stops at a value that the SQL does not take, in raw.orders.amount (such as 1234567.89)` | A text that is no number, or a number that is too large for a `cast`. It should stop there |
 | `· total_is_right stops by itself in 12 databases, …` | The SQL of the test ends with an error there, so it says nothing about them |
 | ``· line 14: `amount > 100` makes no difference in any of them, …`` | No row of any database gets past this condition, and without it every database gives the same result. Either no row can, as after `when amount > 10`, or `sin` did not find the right ones, and then `✓` says nothing about this line. If the line belongs to a model before this one, it is `line 14 of orders` |
@@ -149,7 +153,7 @@ Two things at once are told if neither does harm alone. A later run that takes t
 apart the two are, the line says so, and it is a question: `…, and another one, more than 1 day apart`. And if it takes more than two, there is
 a line about many: `many rows arrive with a newer sold_at`. Three things of different kinds at once are not tried.
 
-It runs the statements that dbt-duckdb sends for `append`, `delete+insert` and `merge`, with one key or several. Those of dbt 2.0 do the same, but a
+For ClickHouse, see [incremental strategies](clickhouse.md#later-runs). On DuckDB it runs the statements that dbt-duckdb sends for `append`, `delete+insert` and `merge`, with one key or several. Those of dbt 2.0 do the same, but a
 `merge` stops there if a later run gives a column that the table does not have. The later runs are not checked for
 
 - microbatch and strategies of your own,

@@ -1,14 +1,16 @@
 //! What dbt already knows: models with their compiled SQL, tables with their types, and tests, which are the promises.
+use crate::clickhouse::{self, BLANK, LAST, WHY, WHY_LATER};
 use crate::engine::{Engine, Res};
 use crate::sql::{Kind, Sql, quote, unquote};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, Default)]
 pub struct Column {
     pub name: String,
     pub kind: String,
+    pub blank: Option<String>, // it never has NULL, because its type has no room for that: what stands there instead, as SQL
 }
 
 pub struct Node {
@@ -115,10 +117,18 @@ impl History {
 #[derive(Clone, PartialEq)]
 pub struct Again {
     pub sql: String,
-    pub strategy: String, // append, delete+insert or merge
-    pub key: Vec<String>,
-    pub list: bool,     // the config has the key as a list, and dbt then compares column by column
-    pub others: String, // what dbt does if its columns are others than those of the table
+    pub strategy: String, // append, delete+insert or merge; and with ClickHouse legacy or insert_overwrite
+    pub key: Vec<String>, // for insert_overwrite, what tells the partitions apart
+    pub list: bool,       // the config has the key as a list, and dbt then compares column by column
+    pub others: String,   // what dbt does if its columns are others than those of the table
+    pub last: Option<[String; 2]>, // of the rows that agree in the first the table keeps only one, by the order in the second
+}
+
+impl Again {
+    /// What tells one row from the others.
+    pub fn rows(&self) -> &[String] {
+        if self.strategy == "insert_overwrite" { &[] } else { &self.key }
+    }
 }
 
 /// A promise of a kind that everybody knows. Columns are names in lower case.
@@ -174,10 +184,11 @@ pub struct Test {
     pub promise: Option<Promise>, // nothing for a test in SQL of its own, or with thresholds of its own
     pub narrow: Option<Promise>,  // what it promises of some of the rows, those with its `where`
     pub sql: String,
-    pub fails: String,      // what is counted, `count(*)` as a rule
-    pub wrong: String,      // which count is an error, `!= 0` as a rule
-    pub limit: Option<u64>, // how many rows dbt looks at
-    pub error: bool,        // or only a warning
+    pub fails: String,         // what is counted, `count(*)` as a rule
+    pub wrong: String,         // which count is an error, `!= 0` as a rule
+    pub limit: Option<u64>,    // how many rows dbt looks at
+    pub error: bool,           // or only a warning
+    pub unfit: Option<String>, // why sin cannot run its SQL
 }
 
 /// A unit test of dbt: a few rows for the tables that a model reads, and the rows that have to come out.
@@ -209,14 +220,19 @@ impl Project {
             serde_json::from_str::<Value>(&text).map_err(|e| format!("{} is not JSON: {e}", path.display()))
         };
         let help = format!("Run {DOCS} in your project.");
-        let manifest = file("manifest.json").map_err(|e| format!("{e}\n{help}"))?;
-        let catalog = file("catalog.json").map_err(|e| format!("{e}\n{help}"))?;
+        let mut manifest = file("manifest.json").map_err(|e| format!("{e}\n{help}"))?;
+        let mut catalog = file("catalog.json").map_err(|e| format!("{e}\n{help}"))?;
+        let mut whole = file("full/manifest.json").ok();
         let adapter = text(&manifest["metadata"]["adapter_type"]);
-        if adapter != "duckdb" {
-            return Err(format!("This project runs on {adapter}. Heresy checks projects that run on DuckDB."));
+        let clickhouse = adapter == "clickhouse";
+        match adapter.as_str() {
+            "duckdb" => {}
+            "clickhouse" => clickhouse::adapt(&mut manifest, whole.as_mut(), &mut catalog)?,
+            other => {
+                return Err(format!("This project runs on {other}. Heresy checks projects that run on DuckDB or ClickHouse."));
+            }
         }
         let project = text(&manifest["metadata"]["project_name"]);
-        let whole = file("full/manifest.json").ok();
 
         let mut raw: Vec<(&String, &Value)> = vec![];
         for list in ["sources", "nodes"] {
@@ -244,12 +260,15 @@ impl Project {
                 Some(c) => {
                     let mut list: Vec<&Value> = c["columns"].as_object().into_iter().flatten().map(|(_, c)| c).collect();
                     list.sort_by_key(|c| c["index"].as_i64());
-                    list.into_iter().map(|c| Column { name: text(&c["name"]), kind: text(&c["type"]) }).collect()
+                    let blank = |c: &Value| c[BLANK].as_str().map(str::to_string);
+                    list.into_iter()
+                        .map(|c| Column { name: text(&c["name"]), kind: text(&c["type"]), blank: blank(c) })
+                        .collect()
                 }
-                None => written.map(|(name, c)| Column { name: name.clone(), kind: text(&c["data_type"]) }).collect(),
+                None => written.map(|(name, c)| Column { name: name.clone(), kind: text(&c["data_type"]), blank: None }).collect(),
             };
-            let (sql, again) = built(n, whole.as_ref().map(|w| &w["nodes"][*id]));
-            let vows = vows(n)?;
+            let (sql, again) = built(n, whole.as_ref().map(|w| &w["nodes"][*id]), clickhouse);
+            let vows = vows(n, clickhouse && n["resource_type"] == "source")?;
             let history = history(n, &columns);
             let version = said(&n["version"]);
             let name = match &version {
@@ -363,7 +382,7 @@ impl Project {
         let sourced = nodes.len() > raw.len() || raw.iter().any(|(_, n)| reads_source(n));
         let mut engine = None;
         for (i, (_, n)) in raw.iter().enumerate().filter(|(_, (_, n))| n["resource_type"] == "seed") {
-            if !vows(n)?.fixed.unwrap_or(sourced) {
+            if !vows(n, false)?.fixed.unwrap_or(sourced) {
                 continue;
             }
             let file = text(&n["original_file_path"]);
@@ -432,7 +451,8 @@ impl Project {
                 }
                 _ => {}
             }
-            let asks = attached.filter(|_| plain).and_then(|node| promise(n, node, &reads));
+            let unfit = n[WHY].as_str().map(str::to_string);
+            let asks = attached.filter(|_| plain && unfit.is_none()).and_then(|node| promise(n, node, &reads));
             let (promise, narrow) = if whole { (asks, None) } else { (None, asks) };
             Some(Test {
                 name: text(&n["name"]),
@@ -446,6 +466,7 @@ impl Project {
                 wrong,
                 limit: n["config"]["limit"].as_u64(),
                 error: !text(&n["config"]["severity"]).eq_ignore_ascii_case("warn"),
+                unfit,
             })
         });
         project.tests = tests.collect();
@@ -754,8 +775,12 @@ fn planted(engine: &mut Engine, n: &Value, columns: &[Column], file: &Path) -> O
         format!("({})", columns.iter().map(|c| cell(&row[c.name.to_ascii_lowercase()])).collect::<Vec<_>>().join(", "))
     };
     let names: Vec<String> = (0..columns.len()).map(|i| format!("_sin_c{i}")).collect();
-    let casts: Vec<String> =
-        columns.iter().zip(&names).map(|(c, n)| format!("cast({n} as {}) as {}", c.kind, quote(&c.name))).collect();
+    let typed = |(c, n): (&Column, &String)| {
+        let value = format!("cast({n} as {})", c.kind);
+        let value = c.blank.as_ref().map_or(value.clone(), |blank| format!("coalesce({value}, {blank})"));
+        format!("{value} as {}", quote(&c.name))
+    };
+    let casts: Vec<String> = columns.iter().zip(&names).map(typed).collect();
     let (all, none) = if rows.is_empty() {
         (vec![format!("({})", vec!["null"; columns.len()].join(", "))], " where false")
     } else {
@@ -774,7 +799,8 @@ fn describe(nodes: &mut [Node], root: &Path) -> Res<()> {
         }
         let rows = engine.as_mut().unwrap().ask(&format!("describe select * from {}", node.table));
         let columns = |rows: Vec<Value>| {
-            rows.iter().map(|c| Column { name: text(&c["column_name"]), kind: text(&c["column_type"]) }).collect()
+            let column = |c: &Value| Column { name: text(&c["column_name"]), kind: text(&c["column_type"]), blank: None };
+            rows.iter().map(column).collect()
         };
         node.columns =
             rows.map(columns).map_err(|e| format!("DuckDB cannot read {}: {}", node.name, e.lines().next().unwrap_or_default()));
@@ -790,7 +816,7 @@ struct Vows {
     fixed: Option<bool>, // a seed: whether its rows are always those of its file
 }
 
-fn vows(n: &Value) -> Res<Vows> {
+fn vows(n: &Value, clickhouse_source: bool) -> Res<Vows> {
     const NEVER: [&str; 8] = ["first", "same", "late", "undated", "behind", "change", "silent", "delete"];
     let said = [&n["config"]["meta"]["heresy"], &n["meta"]["heresy"]].into_iter().find(|m| !m.is_null()).unwrap_or(&Value::Null);
     let mut vows = Vows::default();
@@ -809,6 +835,11 @@ fn vows(n: &Value) -> Res<Vows> {
             },
             "fixed" if value.is_boolean() => vows.fixed = value.as_bool(),
             "fixed" => return not(format!("`fixed` is true or false, not {value}")),
+            // what ClickHouse does to the rows of a source
+            "engine" | "order_by" | "partition_by" if clickhouse_source => {}
+            _ if clickhouse_source => {
+                return not(format!("it knows `never`, `late`, `fixed`, `engine`, `order_by` and `partition_by`, not `{key}`"));
+            }
             _ => return not(format!("it knows `never`, `late` and `fixed`, not `{key}`")),
         }
     }
@@ -816,12 +847,13 @@ fn vows(n: &Value) -> Res<Vows> {
 }
 
 /// The SQL that builds a table from nothing, and what a later run of an incremental model does.
-fn built(n: &Value, whole: Option<&Value>) -> (Res<String>, Option<Res<Again>>) {
+fn built(n: &Value, whole: Option<&Value>, clickhouse: bool) -> (Res<String>, Option<Res<Again>>) {
     let kind = text(&n["config"]["materialized"]);
     let sql = n["compiled_code"].as_str().map(str::to_string);
     let not = |why: &str| (Err(why.to_string()), None);
     match (text(&n["resource_type"]).as_str(), kind.as_str()) {
         ("model", _) if n["language"] == "python" => return not("it is a Python model"),
+        ("model", _) if n[WHY].is_string() => return not(&text(&n[WHY])),
         ("model", "incremental") => {}
         ("model", _) if hooked(n).is_some() => return not(&hooked(n).unwrap()),
         ("model", "view" | "table" | "external" | "materialized_view") => {
@@ -864,19 +896,24 @@ fn built(n: &Value, whole: Option<&Value>) -> (Res<String>, Option<Res<Again>>) 
         "merge_update_set_expressions",
     ];
     let empty = [Value::Null, Value::Array(vec![]), Value::Object(serde_json::Map::new())];
+    let strategies = if clickhouse {
+        &["append", "delete+insert", "legacy", "insert_overwrite"][..]
+    } else {
+        &["append", "delete+insert", "merge"][..]
+    };
     let again = match (sql, SPECIAL.into_iter().find(|key| !empty.contains(&config[*key]))) {
         (None, _) => Err("it has no compiled SQL".to_string()),
         (_, Some(key)) => Err(format!("its config has {key}, which is not supported yet")),
-        _ if !["append", "delete+insert", "merge"].contains(&strategy) => {
-            Err(format!("the strategy {strategy} is not supported yet"))
-        }
+        _ if n[WHY_LATER].is_string() => Err(text(&n[WHY_LATER])),
+        _ if !strategies.contains(&strategy) => Err(format!("the strategy {strategy} is not supported yet")),
         (Some(again), _) if again == first && text(&n["raw_code"]).contains("is_incremental") => {
             let run = format!("run `dbt build` and then {DOCS}. If a test stops `dbt build` before it, `dbt run` makes it");
             Err(format!("the table did not exist when dbt compiled it: {run}"))
         }
         (Some(again), _) => {
             let others = config["on_schema_change"].as_str().unwrap_or("ignore").to_string();
-            Ok(Again { sql: again, strategy: strategy.to_string(), key, list, others })
+            let last = n[LAST].as_array().map(|two| [text(&two[0]), text(&two[1])]);
+            Ok(Again { sql: again, strategy: strategy.to_string(), key, list, others, last })
         }
     };
     (Ok(first.to_string()), Some(again))
@@ -920,8 +957,11 @@ fn history(n: &Value, columns: &[Column]) -> Option<History> {
 
 /// What somebody wrote about a node, as far as it decides what dbt puts into its table.
 fn code(n: &Value) -> Code {
-    const HOW: [&str; 24] = [
+    const HOW: [&str; 27] = [
         "materialized",
+        "engine",
+        "order_by",
+        "partition_by",
         "strategy",
         "unique_key",
         "updated_at",
@@ -988,7 +1028,9 @@ fn units(manifest: &Value, nodes: &[Node], places: &HashMap<Vec<String>, usize>,
         let changed = |what: &str| n["overrides"][what].as_object().into_iter().flatten().collect::<Vec<_>>();
         let tables: Vec<(String, Value)> =
             n["given"].as_array().into_iter().flatten().map(|g| (text(&g["input"]), g["rows"].clone())).collect();
-        let unfit = if changed("macros").iter().any(|(name, value)| *name != "is_incremental" || **value != false) {
+        let unfit = if n[WHY].is_string() {
+            Some(text(&n[WHY]))
+        } else if changed("macros").iter().any(|(name, value)| *name != "is_incremental" || **value != false) {
             Some("it changes what a macro says".to_string())
         } else if !changed("vars").is_empty() || !changed("env_vars").is_empty() {
             Some("it changes variables".to_string())

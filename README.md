@@ -22,7 +22,7 @@ Heresy runs your models on tens of thousands of tiny databases, and shows you on
 > Your table says 2.50. A full refresh says 3.50.
 
 There is nothing to write. It reads the SQL that dbt compiled and the tests that you already have. It connects to nothing, neither to a
-warehouse nor to us. It works with dbt on DuckDB today.
+warehouse nor to us. It checks dbt projects on DuckDB and, experimentally, [ClickHouse](docs/clickhouse.md).
 
 ## Two models that everybody writes
 
@@ -116,7 +116,7 @@ thought of. TLC does that with a specification in TLA+. Here the specification i
 ## Quick start
 
 You need [Rust](https://rustup.rs) 1.88 or later, [DuckDB](https://duckdb.org) 2.0 or later, and a dbt
-project that builds on DuckDB, with dbt 1.12 or dbt 2.
+project that builds on DuckDB (dbt 1.12 or dbt 2) or ClickHouse (dbt 1.12 with dbt-clickhouse).
 
 ```sh
 cargo install --git https://github.com/fyrr-ai/heresy     # installs one command: sin
@@ -125,6 +125,10 @@ dbt build && dbt docs generate                            # with dbt 2: dbt buil
 dbt compile --full-refresh --target-path target/full      # only if you have incremental models
 sin check                                                 # or only one model: sin check revenue_by_day
 ```
+
+For ClickHouse, use your usual development target for the dbt commands. `sin` detects the adapter in the manifest
+and translates the compiled queries locally. Run `sin sql revenue_by_day` to see the translation.
+[Supported features and limits](docs/clickhouse.md)
 
 No project at hand? Clone this repository and start in [`examples/slime`](examples/slime).
 
@@ -299,8 +303,8 @@ NULL has not mopped here yet.
 - **It does not know what you meant.** It finds SQL that contradicts your tests, its own full refresh, or itself.
   A number that is wrong on every day and in every run looks right. For that you need
   [a second author](#let-two-agents-sin).
-- **It speaks DuckDB.** A project for Snowflake, Databricks or BigQuery has to build on DuckDB first, and `sin` says nothing about
-  what another engine does differently. Translating the SQL on the way is the next big thing to do.
+- **It runs DuckDB.** For ClickHouse it checks a translation. Confirm a finding on ClickHouse before changing a model.
+  Projects for Snowflake, Databricks or BigQuery still have to build on DuckDB first.
 - **It leaves some models out, and says so:** Python models, SQL that gives another result each time, and the later runs of
   microbatch models and of incremental strategies of your own. [The list](docs/reference.md#what-is-left-out)
 - **It has only been tried on Linux.** It should run on macOS as well. On Windows, use WSL.

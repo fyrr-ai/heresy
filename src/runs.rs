@@ -1122,7 +1122,7 @@ impl Lab<'_> {
     pub fn main(&self) -> usize {
         let again = self.project.nodes[self.model].again.as_ref().and_then(|a| a.as_ref().ok());
         let from = |key: &String| self.origin.column(self.model, &key.to_ascii_lowercase())?.from.first().map(|c| c.0);
-        again.into_iter().flat_map(|a| &a.key).find_map(from).filter(|t| *t < self.space.tables.len()).unwrap_or(0)
+        again.into_iter().flat_map(Again::rows).find_map(from).filter(|t| *t < self.space.tables.len()).unwrap_or(0)
     }
 
     /// The moment that a row is from, or the first and the last one of its day.
@@ -1287,7 +1287,7 @@ impl Lab<'_> {
 
 /// What the columns are made of by which a later run finds its rows again.
 pub fn key_of<'a>(origin: &'a Origin, model: usize, again: &Again) -> Vec<Option<&'a Term>> {
-    let keys = again.key.iter().flat_map(|key| key.split(',')).map(|key| key.trim().trim_matches('"').to_ascii_lowercase());
+    let keys = again.rows().iter().flat_map(|key| key.split(',')).map(|key| key.trim().trim_matches('"').to_ascii_lowercase());
     keys.map(|key| origin.column(model, &key)).collect()
 }
 
@@ -1308,11 +1308,22 @@ fn changed(state: &State, way: &[(State, Step)]) -> State {
     rows
 }
 
-/// What dbt-duckdb does with the new rows. With `worlds`, each world has its own.
+/// What dbt does with the new rows. With `worlds`, each world has its own.
 fn put(run: &Rerun, table: &str, new: &str, worlds: bool) -> String {
     let again = run.again;
     let world = |a: &str, b: &str| if worlds { format!(" and {a}.{W} = {b}.{W}") } else { String::new() };
-    let insert = format!("insert into {table} ({W}, {all}) select {W}, {all} from {new};", all = run.all);
+    let mut insert = format!("insert into {table} ({W}, {all}) select {W}, {all} from {new};", all = run.all);
+    // when ClickHouse merges the parts of the table, only the last one of these rows stays, and one that came later goes before others
+    if let Some([by, order]) = &again.last {
+        let [by, order] = [by, order].map(|list| if list.is_empty() { String::new() } else { format!("{list}, ") });
+        insert += &format!(
+            " create or replace table {table} as select * from {table} qualify row_number() over (partition by {by}{W} order by {order}rowid desc) = 1;"
+        );
+    }
+    // `not in` is not true of NULL, so the default strategy of dbt-clickhouse does not take over an old row without a key
+    if let ("legacy", [key]) = (again.strategy.as_str(), again.key.as_slice()) {
+        insert = format!("delete from {table} where ({key}) is null; {insert}");
+    }
     match (again.strategy.as_str(), again.key.as_slice()) {
         ("append", _) | ("delete+insert", []) => insert,
         ("merge", key) => {

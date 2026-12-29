@@ -35,6 +35,8 @@ jobs:
         include:
           - dbt: dbt==2.0.20 duckdb==1.5.4 pyyaml
             tests: dbt_agrees each_model every_unit_test
+          - dbt: dbt-core==1.12.8 dbt-clickhouse==1.10.4 chdb-core==26.11.1 duckdb==2.0.1
+            tests: clickhouse
     env:
       DUCKDB: ${{ github.workspace }}/.tools/duckdb
       PYTHON: ${{ github.workspace }}/.tools/bin/python
@@ -48,4 +50,9 @@ jobs:
           .tools/bin/pip install --quiet ${{ matrix.dbt }}
           curl -fsSL https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-cli-linux-amd64.tar.gz | tar -xz -C .tools
       - run: rustup toolchain install 1.88.0 --profile minimal && rustup default 1.88.0
-      - run: cargo test -- ${{ matrix.tests }}
+      - if: matrix.tests != 'clickhouse'
+        run: cargo test -- ${{ matrix.tests }}
+      - if: matrix.tests == 'clickhouse'
+        run: |
+          cargo build
+          SIN="$PWD/target/debug/sin" "$PYTHON" tests/clickhouse.py

@@ -1,0 +1,14 @@
+name: shop
+profile: shop
+version: "1.0"
+flags:
+  send_anonymous_usage_stats: false
+seeds:
+  shop:
+    orders:
+      +column_types:
+        id: UInt32
+        customer: LowCardinality(String)
+        note: Nullable(String)
+        amount: Decimal(18, 2)
+        ordered_at: DateTime64(3, 'UTC')

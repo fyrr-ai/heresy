@@ -1,0 +1,14 @@
+shop:
+  target: dev
+  outputs:
+    dev:
+      type: clickhouse
+      driver: http
+      host: 127.0.0.1
+      port: "{{ env_var('CLICKHOUSE_PORT') | int }}"
+      user: default
+      password: ""
+      schema: shop
+      threads: 2
+      custom_settings:
+        join_use_nulls: 1

@@ -1,6 +1,7 @@
 //! Prints what a check found, for people and for programs.
 use crate::branches::Place;
 use crate::check::{About, Claim, Columns, Doubled, Moved, Report, Verdict};
+use crate::engine::Res;
 use crate::lab::{Cause, Stop};
 use crate::mutate::{Example, Survey};
 use crate::needs::Need;
@@ -317,7 +318,7 @@ fn weight(project: &Project, report: &Report, claim: &Claim) -> u8 {
 }
 
 fn harm(project: &Project, report: &Report, fate: &Fate) -> u8 {
-    let keyed = project.nodes[report.node].again.as_ref().and_then(|a| a.as_ref().ok()).is_some_and(|a| !a.key.is_empty());
+    let keyed = project.nodes[report.node].again.as_ref().and_then(|a| a.as_ref().ok()).is_some_and(|a| !a.rows().is_empty());
     let one = |what: What| match what.event {
         Event::First => 1, // that a table is still empty is no more than a day in its life
         event if event.sure() => 2,
@@ -979,6 +980,31 @@ pub fn aside((weight, what): &(Weight, String)) -> Value {
         Weight::Missed => "not checked",
     };
     json!({"what": what, "level": level})
+}
+
+/// What DuckDB runs for a model: for a project on ClickHouse that is the translation.
+pub fn sql(node: &Node) -> Value {
+    let columns = node.columns.iter().flatten().map(|c| json!([c.name, c.kind])).collect::<Vec<_>>();
+    let later = node.again.as_ref().map(|again| match again {
+        Ok(again) => json!({"strategy": again.strategy, "key": again.key, "sql": again.sql, "not_checked": null}),
+        Err(why) => json!({"strategy": null, "key": [], "sql": null, "not_checked": why}),
+    });
+    let why = node.sql.as_ref().err().or(node.columns.as_ref().err());
+    json!({"model": node.name, "columns": columns, "sql": node.sql.as_ref().ok(), "later": later, "not_checked": why})
+}
+
+/// The same as a script.
+pub fn script(node: &Node, paint: &Paint) -> String {
+    let one = |title: String, sql: &Res<String>| match sql {
+        Ok(sql) => format!("{}\n{};\n", paint.dim(&format!("-- {title}")), sql.trim()),
+        Err(why) => format!("{}\n", paint.dim(&format!("-- {title}: not known, because {why}"))),
+    };
+    let mut out = one(node.name.clone(), &node.sql);
+    if let Some(again) = &node.again {
+        let how = again.as_ref().map_or(String::new(), |a| format!(", {} by {}", a.strategy, listed(&a.key)));
+        out += &one(format!("{}, a later run{how}", node.name), &again.as_ref().map(|a| a.sql.clone()).map_err(Clone::clone));
+    }
+    out
 }
 
 fn word(event: Event) -> String {

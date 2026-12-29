@@ -3,19 +3,14 @@
     python tests/replay.py PROJECT [SAMPLES]
 
 For each of them it writes a copy of the model and of everything before it, fills the tables that they read, and compares what dbt builds with
-what sin said. PROJECT is a dbt project that is ready for sin. It needs dbt-duckdb in the same Python, and sin on the PATH or in SIN.
+what sin said. PROJECT is a dbt project that is ready for sin. It needs sin on the PATH or in SIN, and in the same Python dbt-duckdb or, for a
+project on ClickHouse, what serve.py needs.
 """
 
-import collections, concurrent.futures, json, os, pathlib, re, shutil, subprocess, sys, tempfile
+import collections, concurrent.futures, contextlib, decimal, json, multiprocessing, os, pathlib, re, shutil, subprocess, sys, tempfile, threading
 
 import duckdb, yaml
 
-CLOCK = {
-    r"\bcurrent_date\b(\s*\(\s*\))?": "date '@today'",
-    r"\btoday\s*\(\s*\)": "date '@today'",
-    r"\b(now|get_current_timestamp|transaction_timestamp)\s*\(\s*\)|\bcurrent_timestamp\b": "timestamptz '@today 12:00:00+00'",
-    r"\bcurrent_localtimestamp\s*\(\s*\)|\blocaltimestamp\b": "timestamp '@today 12:00:00'",
-}
 SETTINGS = ["materialized", "unique_key", "incremental_strategy", "full_refresh", "on_schema_change", "meta"]
 THRESHOLDS = ["severity", "warn_if", "error_if", "fail_calc", "limit", "where"]
 SEEDS = ["column_types", "delimiter", "quote_columns"]
@@ -52,6 +47,16 @@ REPLACED = r"\{%-?\s*macro\s+(default__|duckdb__)?(ref|source|run_hooks|generate
 class Copies:
     """A dbt project with one copy of a model, and of what is before it, for every sample. Macros give every copy its own names for the tables."""
 
+    CLOCK = {
+        r"\bcurrent_date\b(\s*\(\s*\))?": "date '@today'",
+        r"\btoday\s*\(\s*\)": "date '@today'",
+        r"\b(now|get_current_timestamp|transaction_timestamp)\s*\(\s*\)|\bcurrent_timestamp\b": "timestamptz '@today 12:00:00+00'",
+        r"\bcurrent_localtimestamp\s*\(\s*\)|\blocaltimestamp\b": "timestamp '@today 12:00:00'",
+    }
+    # a file cannot be written by all copies, and in memory there are no partitions
+    LEFT_OUT = r"\bpartition(ed)?_by\s*=\s*(\{[^}]*\}|\[[^]]*\]|'[^']*'|\"[^\"]*\")\s*,?"
+    SETTINGS = SETTINGS
+
     def __init__(self, project, room):
         self.project, self.room, self.db = project, pathlib.Path(room), pathlib.Path(room) / "replay.duckdb"
         self.manifest = json.loads((project / "target/manifest.json").read_text())
@@ -73,9 +78,13 @@ class Copies:
         for path in (self.room / "macros").rglob("*.sql"):
             path.write_text(re.sub(REPLACED, "", path.read_text(), flags=re.S))
         (self.room / "macros/names_of_the_copies.sql").write_text(MACROS)
-        output = {"type": "duckdb", "path": str(self.db), "threads": 1, "settings": {"TimeZone": "UTC"}}
+        output = self.output(settings["profile"])
         (self.room / "profiles.yml").write_text(yaml.safe_dump({settings["profile"]: {"target": "replay", "outputs": {"replay": output}}}))
         self.lists, self.asked, self.sql, self.copies, self.places = collections.defaultdict(list), {}, {}, {}, {}
+
+    def output(self, profile):
+        """Where dbt builds the copies."""
+        return {"type": "duckdb", "path": str(self.db), "threads": 1, "settings": {"TimeZone": "UTC"}}
 
     def name(self, node):
         """What sin calls it."""
@@ -201,7 +210,7 @@ class Copies:
             # two ephemeral models with the same alias are one for dbt 2
             alias = copy(i) if n["config"]["materialized"] == "ephemeral" else n["alias"]
             self.places[copy(i)] = f"copy_{k}_{n['schema']}", alias
-            config = {key: n["config"][key] for key in SETTINGS + SEEDS if n["config"].get(key) is not None}
+            config = {key: n["config"][key] for key in self.SETTINGS + SEEDS if n["config"].get(key) is not None}
             if n["resource_type"] == "model":
                 config["contract"] = {"enforced": False}
             # all copies would write the same file
@@ -210,8 +219,8 @@ class Copies:
                 shutil.copy(self.project / n["original_file_path"], path.with_name(f"{copy(i)}.csv"))
             else:
                 sql = re.sub(r"(materialized\s*=\s*['\"])external", r"\1table", filled(n))
-                sql = re.sub(r"\bpartition(ed)?_by\s*=\s*(\{[^}]*\}|\[[^]]*\]|'[^']*'|\"[^\"]*\")\s*,?", "", sql)
-                for clock, still in CLOCK.items():
+                sql = re.sub(self.LEFT_OUT, "", sql) if self.LEFT_OUT else sql
+                for clock, still in self.CLOCK.items():
                     sql = re.sub(clock, still, sql, flags=re.I)
                 self.sql[path.with_name(f"{copy(i)}.sql")] = (k, sql)
             self.lists[n["resource_type"] + "s"].append(described(i, copy(i), {"config": config}))
@@ -280,6 +289,170 @@ class Copies:
         return found
 
 
+    def close(self):
+        pass
+
+
+class Clicks(Copies):
+    """The same with dbt-clickhouse. The engine runs in this process, so there is no server."""
+
+    CLOCK = {
+        r"\b(today|curdate|current_date)\s*\(\s*\)": "toDate('@today')",
+        r"\byesterday\s*\(\s*\)": "(toDate('@today') - 1)",
+        r"\b(now|current_timestamp)\s*\(\s*\)": "toDateTime('@today 12:00:00')",
+        r"\bnow64\s*\(\s*\)": "toDateTime64('@today 12:00:00', 3)",
+        r"\bnow64\s*\(\s*(\d)\s*\)": r"toDateTime64('@today 12:00:00', \1)",
+    }
+    LEFT_OUT = None
+    SETTINGS = [*SETTINGS, "engine", "order_by", "primary_key", "partition_by", "settings", "query_settings", "event_time", "begin", "batch_size"]
+    ROWS = "JSONCompactEachRow settings output_format_json_quote_64bit_integers = 1, output_format_json_quote_decimals = 1, " + \
+        "output_format_json_quote_denormals = 1, output_format_json_named_tuples_as_objects = 0"
+
+    def output(self, profile):
+        import serve
+
+        self.server = serve.Server(str(self.room / "clickhouse"))
+        self.engine = serve.chdb.connect(self.server.folder)
+        self.engine.query("set allow_suspicious_low_cardinality_types = 1")
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        path = pathlib.Path(os.environ.get("DBT_PROFILES_DIR", self.project)) / "profiles.yml"
+        given = yaml.safe_load(path.read_text())[profile] if path.exists() else {"target": "", "outputs": {}}
+        kept = {key: v for key, v in given["outputs"].get(given["target"], {}).items() if key in ("custom_settings", "use_lw_deletes")}
+        place = {"driver": "http", "host": "127.0.0.1", "port": self.server.server_port, "user": "default", "password": "", "schema": "replay"}
+        return {"type": "clickhouse", **place, "threads": 1, **kept}
+
+    def close(self):
+        self.server.shutdown()
+        [session.engine.close() for session in self.server.sessions.values()]
+        self.engine.close()
+
+    def asks(self, sql):
+        """The rows that a query gives."""
+        return [json.loads(line) for line in self.engine.query(f"{sql} format {self.ROWS}").bytes().splitlines()]
+
+    def fill(self, contents):
+        for k, tables in contents.items():
+            for t in tables:
+                node = next(n for i, n in self.nodes.items() if self.name(i) == t["table"])
+                kinds, (schema, table) = self.kinds[t["table"]], self.place(k, t["table"])
+                name, config = f"{quoted(schema)}.{quoted(table)}", node["config"] | (node.get("meta") or {}).get("heresy", {})
+                listed = lambda key: ", ".join(config[key]) if isinstance(config.get(key), list) else config.get(key)
+                engine = f"engine = {config.get('engine') or 'MergeTree'} order by ({listed('order_by') or 'tuple()'})"
+                engine += f" partition by ({listed('partition_by')})" if config.get("partition_by") else ""
+                engine += " settings allow_nullable_key = 1"
+                self.engine.query(f"create database if not exists {quoted(schema)}")
+                self.engine.query(f"create or replace table {name} ({', '.join(f'{quoted(c)} {kind}' for c, kind in kinds.items())}) {engine}")
+                if t["rows"]:
+                    rows = [", ".join(clicked(row.get(c), kind) for c, kind in kinds.items()) for row in t["rows"]]
+                    self.engine.query(f"insert into {name} select * from ({' union all '.join('select ' + row for row in rows)})")
+
+    def compare(self, tables, parts=()):
+        found = {}
+        known = {(schema, table): engine for schema, table, engine in self.asks("select database, name, engine from system.tables")}
+        for k, table in tables.items():
+            place = self.places[f"c{k}__{table['table'].replace('.', '_')}"]
+            if place not in known:
+                found[k] = "nothing"
+                continue
+            name = ".".join(map(quoted, place))
+            kinds = dict(self.asks(f"select name, type from system.columns where database = {text(place[0])} and table = {text(place[1])} order by position"))
+            # sin says what is there after ClickHouse has merged the parts
+            last = " final" if known[place].startswith("Replacing") else ""
+            columns = ", ".join(f"toTimeZone({quoted(c)}, 'UTC')" if "DateTime" in kind and "(" not in kind.split("DateTime")[0].replace("Nullable(", "") else quoted(c) for c, kind in kinds.items())
+            built = [dict(zip(kinds, row)) for row in self.asks(f"select {columns} from {name}{last}")]
+            meant_ = lambda rows, told: collections.Counter(
+                tuple(sorted((c, repr(meant(from_duck(v, kinds[c]) if told else v, kinds[c]))) for c, v in row.items() if c in kinds)) for row in rows)
+            told = table["rows"]
+            if k in parts and told:
+                built = [{c: row.get(c) for c in told[0]} for row in built]
+            if meant_(built, False) != meant_(told, True) or (told and set(told[0]) - set(kinds)):
+                found[k] = built
+        return found
+
+
+def apart(kind):
+    """`Map(String, Array(UInt8))` as its name and its parts."""
+    name, _, inner = kind.partition("(")
+    parts, depth, quote, start = [], 0, False, 0
+    for at, c in enumerate(inner):
+        quote ^= c == "'" and inner[at - 1] != "\\"
+        depth += 0 if quote else (c == "(") - (c == ")")
+        if (c == "," and depth == 0 and not quote) or depth < 0:
+            parts.append(inner[start:at].strip())
+            start = at + 1
+    return name, parts
+
+
+def inside(kind):
+    """The parts of a tuple, with their names. Without names they have numbers."""
+    named = [re.match(r"([A-Za-z_]\w*|`[^`]+`) (.+)", part, re.S) for part in apart(kind)[1]]
+    return {m[1].strip("`") if m else str(i): m[2] if m else part for i, (m, part) in enumerate(zip(named, apart(kind)[1]), 1)}
+
+
+def nested(kind):
+    """How DuckDB writes such a value, with texts for whatever is in it."""
+    name, parts = apart(kind)
+    if name in ("Nullable", "LowCardinality", "SimpleAggregateFunction"):
+        return nested(parts[-1])
+    if name == "Array":
+        return nested(parts[0]) + "[]"
+    if name == "Map":
+        return f"map({nested(parts[0])}, {nested(parts[1])})"
+    if name == "Tuple":
+        return "struct(" + ", ".join(f"{quoted(c)} {nested(part)}" for c, part in inside(kind).items()) + ")"
+    return "varchar"
+
+
+def from_duck(value, kind):
+    """What a text of DuckDB says: lists for arrays, and dicts for maps and tuples."""
+    as_ = nested(kind)
+    if value is None or as_ == "varchar":
+        return value
+    return duckdb.execute(f"select cast(? as {as_})", [value]).fetchone()[0]
+
+
+def clicked(value, kind):
+    """A value that DuckDB has written, for ClickHouse. All its times are in UTC."""
+    def written(v, kind):
+        name, parts = apart(kind)
+        if v is None:
+            return "NULL"
+        if name in ("Nullable", "LowCardinality", "SimpleAggregateFunction"):
+            return written(v, parts[-1])
+        if name == "Array":
+            return "[" + ", ".join(written(x, parts[0]) for x in v) + "]"
+        if name == "Map":
+            return "map(" + ", ".join(f"{written(key, parts[0])}, {written(x, parts[1])}" for key, x in v.items()) + ")"
+        if name == "Tuple":
+            return "tuple(" + ", ".join(written(v[c], part) for c, part in inside(kind).items()) + ")"
+        return cast(text(v), re.sub(r"'.*'", "'UTC'", kind) if name.startswith("DateTime") else kind)
+
+    cast = lambda v, kind: f"cast({v}, {text(kind)})"
+    return cast(written(from_duck(value, kind), kind), re.sub(r"(DateTime(?:64)?\((?:\d+, )?)'[^']*'", r"\1'UTC'", kind))
+
+
+def meant(v, kind):
+    """The same for the same value, whichever engine has written it."""
+    name, parts = apart(kind)
+    if v is None:
+        return None
+    if name in ("Nullable", "LowCardinality", "SimpleAggregateFunction"):
+        return meant(v, parts[-1])
+    if name == "Array":
+        return [meant(x, parts[0]) for x in v]
+    if name == "Map":
+        return sorted((meant(key, parts[0]), meant(x, parts[1])) for key, x in v.items())
+    if name == "Tuple":
+        return [meant(x, part) for x, part in zip(v.values() if isinstance(v, dict) else v, inside(kind).values())]
+    if name in ("Float32", "Float64"):
+        return f"{float(v):.{5 if name == 'Float32' else 11}e}".replace("-0.", "0.")
+    if re.match("U?Int|Decimal", name):
+        return format(decimal.Decimal(str(v)).normalize(), "f")
+    if name == "Bool":
+        return str(v).lower() in ("true", "1")
+    return re.sub(r"\.?0+$", "", str(v)) if name.startswith("DateTime") and "." in str(v) else str(v)
+
+
 def folded(name):
     """As DuckDB does it: `Ř` and `ř` are two letters."""
     return re.sub("[A-Z]", lambda m: m[0].lower(), name)
@@ -299,10 +472,19 @@ def text(value):
     return "null" if value is None else "'" + value.replace("'", "''") + "'"
 
 
+@contextlib.contextmanager
+def copies_in(project):
+    """A new project for copies, in a folder that goes away."""
+    adapter = json.loads((project / "target/manifest.json").read_text())["metadata"]["adapter_type"]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as room:
+        copies = {"duckdb": Copies, "clickhouse": Clicks}[adapter](project, room)
+        yield copies
+        copies.close()
+
+
 def databases(project, samples):
     """Does dbt build the same rows, and do the same tests fail?"""
-    with tempfile.TemporaryDirectory() as room:
-        copies = Copies(project, room)
+    with copies_in(project) as copies:
         for k, (model, d) in enumerate(samples):
             copies.add(k, model, d["tables"], d["left_out"])
         copies.write([d["day"] for _, d in samples])
@@ -330,8 +512,8 @@ def databases(project, samples):
 
 def runs(project, samples):
     """Is the table the same after the second run, and after a full refresh? And does the second run stop only where sin says so?"""
-    with tempfile.TemporaryDirectory() as room:
-        copies, wrong = Copies(project, room), []
+    with copies_in(project) as copies:
+        wrong = []
         for k, (model, x) in enumerate(samples):
             copies.add(k, model, x["before"])
         copies.write([x["days"][0] for _, x in samples])
@@ -351,7 +533,7 @@ def runs(project, samples):
         return {"runs": len(samples), "of the runs shown": shown, "of the runs leave a wrong table": harm, "of the runs stop": stop}, wrong
 
 
-def main(project, samples=10, models=(), jobs=6):
+def main(project, samples=10, models=(), jobs=int(os.environ.get("REPLAY_JOBS", 6))):
     project = pathlib.Path(project).resolve()
     sin = [os.environ.get("SIN", "sin"), "check", *models, "--target", str(project / "target"), "--json", "--samples", str(samples)]
     answer = json.loads(subprocess.run(sin, capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False).stdout)
@@ -378,8 +560,10 @@ def main(project, samples=10, models=(), jobs=6):
     for work, key in [(databases, "databases"), (runs, "runs")]:
         every = [(r["model"], x) for r in reports for x in r["samples"][key]]
         tasks += [(work, every[i::jobs]) for i in range(jobs) if every[i::jobs]]
-    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
-        for count, bad in pool.map(lambda task: task[0](project, task[1]), tasks):
+    # a process can have only one ClickHouse
+    with concurrent.futures.ProcessPoolExecutor(jobs, multiprocessing.get_context("spawn"), max_tasks_per_child=1) as pool:
+        for done in [pool.submit(work, project, some) for work, some in tasks]:
+            count, bad = done.result()
             counts.update(count)
             wrong += bad
     return counts, wrong

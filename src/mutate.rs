@@ -2,7 +2,7 @@
 use crate::engine::{Engine, Res};
 use crate::fields::{element, nested};
 use crate::lab::{Lab, Mode, Options, W};
-use crate::project::Project;
+use crate::project::{Column, Project};
 use crate::sql::{Kind, Sql, quote};
 use crate::story::{Grid, sorted};
 use crate::values::literal;
@@ -497,7 +497,7 @@ impl Lab<'_> {
         found
     }
 
-    /// Puts the rows of a unit test into the engine. A column that it does not mention is NULL.
+    /// Puts the rows of a unit test into the engine. A column that it does not mention is NULL, if it has room for that.
     fn rehearse(&mut self, u: usize) -> Res<Rehearsal> {
         let (unit, nodes) = (&self.project.units[u], &self.project.nodes);
         if let Some(why) = &unit.unfit {
@@ -508,9 +508,8 @@ impl Lab<'_> {
             let table = match unit.given.iter().find(|g| g.0 == *p) {
                 Some((_, rows)) => {
                     let columns = nodes[*p].columns.as_ref().map_err(String::clone)?;
-                    let columns: Vec<(String, String)> = columns.iter().map(|c| (c.name.clone(), c.kind.clone())).collect();
                     let table = format!("sin.given{u}_{p}");
-                    self.engine.ask(&format!("create or replace table {table} as {}", written(rows, &columns)?))?;
+                    self.engine.ask(&format!("create or replace table {table} as {}", written(rows, columns)?))?;
                     table
                 }
                 None if self.always.contains_key(p) => format!("sin.always{p}"),
@@ -520,12 +519,15 @@ impl Lab<'_> {
         }
         let mut unit = Rehearsal { tables, expect: format!("sin.expect{u}"), columns: vec![] };
         self.perform(&self.text(self.model), &unit)?;
-        let mut kinds = self.columns("sin.unit")?;
+        let kinds = self.columns("sin.unit")?.into_iter();
+        let own = |name: &str| nodes[self.model].columns.iter().flatten().find(|c| c.name.eq_ignore_ascii_case(name));
+        let blank = |name: &str| own(name).and_then(|c| c.blank.clone());
+        let mut kinds: Vec<Column> = kinds.map(|(name, kind)| Column { blank: blank(&name), name, kind }).collect();
         let rows = &self.project.units[u].expect;
         if let Value::Array(rows) = rows {
             let names: BTreeSet<String> =
                 rows.iter().filter_map(Value::as_object).flat_map(|r| r.keys()).map(|k| k.to_ascii_lowercase()).collect();
-            kinds.retain(|k| names.contains(&k.0));
+            kinds.retain(|k| names.contains(&k.name));
         }
         self.engine.ask(&format!(
             "create or replace table {} as select 0 as {W}, _sin_q.* from ({}) _sin_q",
@@ -622,7 +624,7 @@ impl Lab<'_> {
 }
 
 /// Rows that somebody wrote down as SQL with these columns and types.
-fn written(rows: &Value, columns: &[(String, String)]) -> Res<String> {
+fn written(rows: &Value, columns: &[Column]) -> Res<String> {
     let rows = match rows {
         Value::String(sql) => return Ok(format!("select * from ({})", sql.trim().trim_end_matches(';'))),
         Value::Array(rows) => rows,
@@ -632,16 +634,20 @@ fn written(rows: &Value, columns: &[(String, String)]) -> Res<String> {
     for row in rows {
         let row: BTreeMap<String, &Value> =
             row.as_object().into_iter().flatten().map(|(k, v)| (k.to_ascii_lowercase(), v)).collect();
-        if let Some(name) = row.keys().find(|k| !columns.iter().any(|c| c.0.eq_ignore_ascii_case(k))) {
+        if let Some(name) = row.keys().find(|k| !columns.iter().any(|c| c.name.eq_ignore_ascii_case(k))) {
             return Err(format!("nobody knows a column {name}"));
         }
-        let cell = |(name, kind): &(String, String)| {
+        let cell = |Column { name, kind, blank }: &Column| {
             let value = match row.get(&name.to_ascii_lowercase()) {
                 None | Some(Value::Null) => None,
                 Some(Value::String(text)) => Some(text.clone()),
                 Some(other) => Some(other.to_string()),
             };
-            format!("{} as {}", literal(&value, kind), quote(name))
+            let cell = match (value, blank) {
+                (None, Some(blank)) => format!("({blank})::{kind}"),
+                (value, _) => literal(&value, kind),
+            };
+            format!("{cell} as {}", quote(name))
         };
         found.push(format!(
             "select {}",
@@ -649,7 +655,7 @@ fn written(rows: &Value, columns: &[(String, String)]) -> Res<String> {
         ));
     }
     if found.is_empty() {
-        let none = columns.iter().map(|(name, kind)| format!("null::{kind} as {}", quote(name))).collect::<Vec<_>>();
+        let none = columns.iter().map(|c| format!("null::{} as {}", c.kind, quote(&c.name))).collect::<Vec<_>>();
         found.push(format!("select {} where false", if none.is_empty() { "1 as one".into() } else { none.join(", ") }));
     }
     Ok(found.join(" union all "))

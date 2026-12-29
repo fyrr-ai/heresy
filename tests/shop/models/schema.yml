@@ -1,0 +1,32 @@
+version: 2
+models:
+  - name: stg_orders
+    config:
+      event_time: ordered_at
+    columns:
+      - name: id
+        data_tests: [not_null, unique]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments: {values: [open, paid, returned]}
+      - name: customer
+        data_tests:
+          - relationships:
+              arguments: {to: ref('customers'), field: name}
+  - name: inc_delete_insert
+    columns: [{name: id, data_tests: [unique]}]
+  - name: inc_default
+    columns: [{name: id, data_tests: [unique]}]
+unit_tests:
+  - name: only_paid_orders_count
+    model: paid
+    given:
+      - input: ref('stg_orders')
+        rows:
+          - {customer: ada, status: paid, amount: 2}
+          - {customer: ada, status: paid, amount: 3}
+          - {customer: bob, status: open, amount: 9}
+    expect:
+      rows:
+        - {customer: ada, total: 5}

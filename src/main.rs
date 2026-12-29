@@ -1,6 +1,7 @@
 //! sin: a model checker for dbt projects.
 mod branches;
 mod check;
+mod clickhouse;
 mod crowd;
 mod days;
 mod doubt;
@@ -44,6 +45,7 @@ sin runs the SQL of a dbt project on tens of thousands of small databases, all t
   sin check [MODEL...]       which promises break, and what it takes to break them
   sin same MODEL OTHER       do two models give the same rows?
   sin mutate [MODEL...]      which mistakes in the SQL would no test notice?
+  sin sql [MODEL...]         the SQL that it runs in DuckDB, which is a translation if the project is on ClickHouse
 
   --against DIR   check: only what is different from another target directory, and what that moves in the models behind it
   --only LIST     with --against: the change is meant to move these, `model` or `model.column`, and nothing else
@@ -160,6 +162,15 @@ fn run() -> Res<ExitCode> {
         wanted = project.order().into_iter().filter(|n| project.nodes[*n].own).collect();
     }
     let paint = report::Paint(std::io::stdout().is_terminal());
+    if command == "sql" {
+        let models = || wanted.iter().map(|n| &project.nodes[*n]);
+        if args.has("json") {
+            println!("{}", serde_json::json!({"models": models().map(report::sql).collect::<Vec<_>>()}));
+        } else {
+            models().for_each(|node| println!("{}", report::script(node, &paint)));
+        }
+        return Ok(ExitCode::SUCCESS);
+    }
     let jobs = args.number("jobs", 4)?;
     let began = Instant::now();
     let (asked, mut quiet) = (!args.names.is_empty(), vec![]);

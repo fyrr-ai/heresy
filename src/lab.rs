@@ -245,7 +245,7 @@ impl<'a> Lab<'a> {
         let tests: Vec<(&Test, bool)> = project
             .tests
             .iter()
-            .filter(|t| t.reads.iter().all(inside))
+            .filter(|t| t.unfit.is_none() && t.reads.iter().all(inside))
             .map(|t| (t, t.reads.iter().any(|r| roots.contains(r))))
             .collect();
         let (always, steps): (Vec<usize>, Vec<usize>) = views.iter().partition(|v| **v != model && project.nodes[**v].fixed);
@@ -427,8 +427,9 @@ impl<'a> Lab<'a> {
                 let further = further.into_iter().take(if named && !dates { 72 } else { 0 });
                 let mut pool: Vec<Option<String>> = pool.into_iter().map(Some).collect();
                 let ends = past.is_some_and(|h| h.to == name);
-                let filled =
-                    dates || promises.iter().any(|(n, p)| *n == t && matches!(p, Promise::NotNull { column } if *column == name));
+                let filled = dates
+                    || column.blank.is_some()
+                    || promises.iter().any(|(n, p)| *n == t && matches!(p, Promise::NotNull { column } if *column == name));
                 // the version of today has no end, and what is not deleted has no `deleted_at`
                 if ends || live && !filled && self.origin.absent.contains(&(t, c)) && !self.values.has_twin((t, c)) {
                     pool.insert(0, None);
@@ -1308,6 +1309,9 @@ impl<'a> Lab<'a> {
     /// A test can stop itself, as a cast in it does at a text that is no number. It says nothing about such a world, and is asked about the
     /// others alone. `others` are tables of the engine that it reads in the place of some models.
     pub fn outcome(&mut self, test: usize, others: &[(usize, String)]) -> Res<Outcome> {
+        if let Some(why) = &self.project.tests[test].unfit {
+            return Err(why.clone());
+        }
         let reads: Vec<usize> = self.project.tests[test].reads.iter().copied().filter(|n| !self.always.contains_key(n)).collect();
         let place = |n: &usize| (*n, others.iter().find(|o| o.0 == *n).map_or_else(|| self.table(*n), |o| o.1.clone()));
         let tables: BTreeMap<usize, String> = reads.iter().map(place).collect();

@@ -181,7 +181,8 @@ known as the small scope hypothesis: most mistakes show in a small example. A mi
 - in a wrong number that no test, no later run, no repeated row and no second version contradicts. `sin` does not know what
   you meant. [A second author](two-agents.md) helps with that,
 - behind data that a test forbids. `dbt build` stops there. `dbt run` does not,
-- in another engine. `sin` runs DuckDB, so it says nothing about what Snowflake makes of the same SQL.
+- in another engine. For [ClickHouse](clickhouse.md) the checker runs a translation on DuckDB. A difference between
+  the two engines can hide a mistake or give a false alarm.
 
 And `sin` itself can be wrong. [How we watch it](../evidence/README.md)
 

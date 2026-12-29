@@ -1749,6 +1749,7 @@ fn meta_says_what_never_happens() {
     );
     for (slip, says) in [
         ("nevre: [late]", "it knows `never`, `late` and `fixed`, not `nevre`"),
+        ("engine: ReplacingMergeTree", "it knows `never`, `late` and `fixed`, not `engine`"),
         ("never: [later]", "`never` is a list of first, same, late, undated, behind, change, silent, delete, not [\"later\"]"),
         ("late: soon", "`late` is a time like `3 days`, not \"soon\""),
     ] {

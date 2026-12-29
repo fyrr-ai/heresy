@@ -1,0 +1,5 @@
+id,customer,status,note,amount,ordered_at
+1,ada,paid,"two; boxes",10.50,2026-01-01 08:00:00.123
+2,ada,open,,20.00,2026-01-01 09:30:00.000
+3,bob,paid,"says ""hi"", {x:String}",7.25,2026-01-02 10:00:00.000
+4,cyd,returned,příliš,99.99,2026-01-03 23:59:59.999
